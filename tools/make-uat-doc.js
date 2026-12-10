@@ -35,7 +35,7 @@ Entry: site reachable; automated tests pass (\`node tests/run-tests.js\`); teste
 Use the UAT test scripts page in the web system to mark each script Pass, Fail or Blocked with notes, then Export results CSV. Attach screenshots for every Fail.
 
 ## 7. Automated checks (run by the development team before UAT)
-- \`node tests/run-tests.js\`: simulation, SoP gates, all AI rules, ledger, USSD, data capture, national indicators and the NRB, UBR and DoDMA links (158 checks).
+- \`node tests/run-tests.js\`: simulation, SoP gates, all AI rules, ledger, USSD, data capture, national indicators and the NRB, UBR and DoDMA links (160 checks).
 - \`node tests/e2e.js <site>\`: opens every page for several roles on desktop and phone, the mobile app and the USSD simulator, and fails on any script error.
 - \`tests/api-test.sh <server>\`: server mode API, concurrency, forged-block rejection, USSD gateway, database protection.
 - In the web system: UAT test scripts > Run automated self-test (31 checks on a copy of the data).

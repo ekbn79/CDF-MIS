@@ -28,6 +28,8 @@ const base = process.argv[2] || 'http://localhost:8080/', shots = process.argv[3
       await visit(page, '#/ws/' + ws, vp.tag + '_' + r + '_workspace');
     }
     await visit(page, '#/public', vp.tag + '_public');
+    await visit(page, '#/public/ind/IND-06', vp.tag + '_public_indicator');
+    await visit(page, '#/public/ind/IND-16', vp.tag + '_public_indicator_nat');
     await page.close();
   }
   // a real click-through: approve the first item in the Controlling Officer inbox

@@ -220,6 +220,12 @@
     Z.forEach(function (z) { S.hazards[z[0]] = { id: z[0], hazard: z[1], councilId: z[2], lat: z[3], lng: z[4], radiusM: z[5], level: z[6], name: z[7], source: 'DoDMA DRMIS (simulated)', receivedOn: U.addDays(today, -60) }; });
     // a few CDF projects already carry resilience measures
     vals(S.projects).filter(function (p) { return p.councilId === 'NSA' || p.councilId === 'CHK'; }).forEach(function (p, i) { if (i % 2 === 0) p.resilience = 'Raised plinth and flood-sized culverts'; });
+    // projects of interest shown on the public portal (MoLGUC can add or remove)
+    var act = vals(S.projects).filter(function (p) { return p.status === 'In progress'; }).sort(function (a, b) { return b.costEstimate - a.costEstimate; });
+    var done = vals(S.projects).filter(function (p) { return p.status === 'Completed' && p.completedOn; }).sort(function (a, b) { return a.completedOn < b.completedOn ? 1 : -1; });
+    act.slice(0, 2).forEach(function (p) { p.featured = 'Large investment under construction'; });
+    done.slice(0, 2).forEach(function (p) { p.featured = 'Recently completed'; });
+    if (kp) kp.featured = 'In a flood-risk area: resilience being checked';
     S.meta.national = { seeded: true, partners: Object.keys(N.PARTNERS) };
     return S;
   };
@@ -420,6 +426,12 @@
       var x = N.exchange('DODMA', 'assets.push', P.map(function (p) { return { assetId: p.id, assetType: p.sector, location: [p.lat, p.lng], status: p.status, value: p.costEstimate, councilId: p.councilId }; }), { user: u, purpose: 'Exposure mapping', councilId: cid, count: P.length, fields: ['assetId', 'assetType', 'location', 'status', 'value', 'councilId'] });
       return P.length + ' CDF assets shared with DoDMA for exposure mapping (' + x.id + ')';
     } };
+
+  /* ---------------- Projects of interest on the public portal ---------------- */
+  A['project.feature'] = { label: 'Show on the public portal as a project of interest', on: 'project', roles: ['molg', 'co', 'admin'], when: function (p) { return p.status !== 'Cancelled' || 'Cancelled'; },
+    fields: function (p) { return [{ k: 'reason', l: p.featured ? 'Currently featured: ' + p.featured + '. Leave empty to remove it.' : 'Why the public should follow this project', t: 'text', d: p.featured ? '' : 'Flagship investment for the district' }]; },
+    run: function (p, f, u) { if (f.reason) { p.featured = f.reason; p.featuredBy = u ? u.id : 'system'; } else { delete p.featured; } E.put('projects', p); return p.featured ? p.id + ' is now a project of interest on the public portal' : p.id + ' removed from the public portal highlights'; } };
+  N.featured = function () { return vals(E.st.projects).filter(function (p) { return p.featured && p.status !== 'Cancelled'; }).sort(function (a, b) { return b.costEstimate - a.costEstimate; }); };
 
   /* ---------------- Data sharing agreements ---------------- */
   A['dsa.toggle'] = { label: 'Suspend or reinstate agreement', on: 'dsa', roles: ['admin', 'molg'], fields: function (d) { return [{ k: 'reason', l: d.status === 'Active' ? 'Reason for suspension (e.g. breach notified to MACRA)' : 'Reason for reinstating', t: 'text' }]; },

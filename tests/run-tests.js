@@ -174,6 +174,9 @@ function t(ok, msg) { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ')
   t(dm.ok && A.projects[hp].damage.level === 'Partial' && Object.values(A.exchanges).pop().op === 'damage.push', 'Engineer reports flood damage on a CDF project to DoDMA');
   t(E.perform('dodma.shareAssets', null, { councilId: 'KAR' }, dpd).ok, 'Council shares its CDF asset register with DoDMA');
   t(N.live('IND-14', 'KAR') === 3200 + 1450, 'Disaster households indicator adds DoDMA events in the fiscal year');
+  const f0 = N.featured().length, fp = Object.values(A.projects).find(p => p.status === 'In progress' && !p.featured);
+  t(f0 >= 4 && E.perform('project.feature', fp.id, { reason: 'Flagship school' }, molg).ok && N.featured().length === f0 + 1 && !E.perform('project.feature', fp.id, { reason: 'x' }, U('u-citizen')).ok, 'Projects of interest: seeded on the public portal; MoLGUC can add one, citizens cannot');
+  t(E.perform('project.feature', fp.id, { reason: '' }, molg).ok && N.featured().length === f0, 'Removing a project of interest takes it off the portal');
   t(Object.values(A.exchanges).every(x => E.verifyRecord('Exchange', x.id).ok) && E.verifyChain().ok, 'Every exchange matches its ledger fingerprint and the chain verifies');
   console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();

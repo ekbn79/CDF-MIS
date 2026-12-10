@@ -30,7 +30,7 @@ Entry: site reachable; automated tests pass (`node tests/run-tests.js`); testers
 Use the UAT test scripts page in the web system to mark each script Pass, Fail or Blocked with notes, then Export results CSV. Attach screenshots for every Fail.
 
 ## 7. Automated checks (run by the development team before UAT)
-- `node tests/run-tests.js`: simulation, SoP gates, all AI rules, ledger, USSD, data capture, national indicators and the NRB, UBR and DoDMA links (158 checks).
+- `node tests/run-tests.js`: simulation, SoP gates, all AI rules, ledger, USSD, data capture, national indicators and the NRB, UBR and DoDMA links (160 checks).
 - `node tests/e2e.js <site>`: opens every page for several roles on desktop and phone, the mobile app and the USSD simulator, and fails on any script error.
 - `tests/api-test.sh <server>`: server mode API, concurrency, forged-block rejection, USSD gateway, database protection.
 - In the web system: UAT test scripts > Run automated self-test (31 checks on a copy of the data).
@@ -359,7 +359,7 @@ Use the UAT test scripts page in the web system to mark each script Pass, Fail o
 
 **Steps**
 
-1. From the sign-in page open the Public portal.
+1. From the sign-in page open the Local Government and CDF Public Portal.
 2. Search for Karonga and choose Verify on a project.
 
 **Expected result:** Budget, contractor, paid amount, progress and a ledger match are shown without signing in.
@@ -639,6 +639,23 @@ Use the UAT test scripts page in the web system to mark each script Pass, Fail o
 3. Reinstate it.
 
 **Expected result:** Each agreement shows legal basis, purposes, fields each way, retention and DPIA; while suspended every NRB exchange is refused; the change is logged.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-39 National indicators and projects of interest on the public portal
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| Public portal | None (public), then MoLGUC manager | Web |
+
+**Steps**
+
+1. Open the Local Government and CDF Public Portal from the sign-in page.
+2. Read the national development indicators and open one to see each council.
+3. Open Verify on a project of interest.
+4. As MoLGUC manager open a project and choose Show on the public portal as a project of interest; reopen the portal.
+
+**Expected result:** The portal shows the Ministry title, national indicator tiles with status (only accepted or system-calculated values), council bars per indicator, and project cards with progress, budget and payments; the newly featured project appears.
 
 **Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
 

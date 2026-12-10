@@ -143,6 +143,37 @@
         return '<div style="border-top:1px solid var(--line);padding:.6rem 0"><b>' + esc(d.id) + '</b> ' + UI.badge(d.status, d.status === 'Active' ? 'ok' : 'bad') + ' ' + esc(d.title) + ' ' + btns('dsa', d) + '<dl class="kv"><dt>Legal basis</dt><dd>' + esc(d.legalBasis) + '</dd><dt>Purposes</dt><dd>' + esc(d.purposes.join('; ')) + '</dd><dt>Operations and fields</dt><dd>' + Object.keys(d.ops).map(function (o) { return '<span class="mono">' + esc(o) + '</span> (' + (d.ops[o].dir === 'out' ? 'sent' : 'received') + '): ' + esc(d.ops[o].fields.join(', ')); }).join('<br>') + '</dd><dt>Retention</dt><dd>' + esc(d.retention) + '</dd><dt>DPIA</dt><dd>' + esc(d.dpia) + '</dd><dt>Term</dt><dd>' + UI.date(d.signedOn) + ' to ' + UI.date(d.expires) + '</dd></dl></div>';
       }).join('') + '</div><div class="card" style="margin-top:.9rem"><h3>Exchange log (' + X.length + ')</h3>' + (X.length ? xTable(X) : '<p class="mut">No exchanges yet in this session. Run an NRB check, a UBR pull or a DoDMA sync.</p>') + '<p class="mut" style="font-size:.82rem">Each row is fingerprinted on the ledger as a DATA_EXCHANGE block (record type Exchange); verify any of them on the Ledger page.</p></div>' + simNote;
     };
+    /* ------------------------------------------------------------ public portal blocks */
+    // Only accepted or system-calculated aggregates are shown to the public: no values still in review.
+    function pubVal(d) { var a = N.agg(d, 'national', null, K); if (a.v !== null && !(d.agg === 'sum' && d.source === 'Council' && a.reported < a.expected)) return { v: a.v, k: K, a: a }; var b = N.agg(d, 'national', null, K - 1); return { v: b.v, k: K - 1, a: b }; }
+    pages._publicIndicators = function () {
+      N.ensure();
+      var tiles = N.CATALOGUE.map(function (d) {
+        var x = pubVal(d), r = N.rating(d, x.v, x.k);
+        return '<a class="kpi" href="#/public/ind/' + d.id + '" style="text-decoration:none;color:inherit"><div class="l"><span class="mono">' + esc(d.code) + '</span></div><div class="v">' + N.fmt(d, x.v) + '</div><div class="l">' + esc(d.name) + '</div><div class="s">' + (r.cls ? UI.badge(r.label, r.cls) : '<span class="mut">' + esc(r.label) + '</span>') + ' <span class="mut">' + P[x.k] + (d.target ? ', target ' + N.fmt(d, d.target) : '') + '</span></div></a>';
+      });
+      return '<h2 style="margin-top:1.4rem">National development indicators</h2><p class="mut">Ministry of Local Government, Unity and Culture: how councils contribute to Malawi 2063 and MIP-1. National figures only include values the Ministry has accepted or that the system calculates from verified records. Select an indicator to see each council.</p><div class="kpis">' + tiles.join('') + '</div>';
+    };
+    pages._publicFeatured = function () {
+      N.ensure(); var F = N.featured();
+      if (!F.length) return '';
+      return '<h2 style="margin-top:1.4rem">Projects of interest</h2><p class="mut">Projects the Ministry and councils highlight for public follow-up. Every figure can be checked against the trust ledger.</p><div class="grid g3">' + F.slice(0, 9).map(function (x) {
+        var k = E.contractOf(x.id), li = k && E.lastInsp(k.id), paid = k ? E.paidOn(k.id) : 0, prog = x.status === 'Completed' ? 100 : li ? li.progress : 0;
+        return '<div class="card"><small class="mut">' + esc(x.featured) + '</small><h3 style="margin:.3rem 0">' + esc(x.title) + '</h3><p style="margin:.2rem 0">' + esc(E.st.constituencies[x.constituencyId].name) + ', ' + esc(E.st.councils[x.councilId].name) + '<br>' + UI.badge(x.status) + ' ' + esc(x.sector) + '</p>' +
+          UI.stack([{ l: 'Progress', v: prog, cls: 's5' }, { l: 'Remaining', v: 100 - prog, cls: 's1' }], 100) + '<p style="margin:.4rem 0;font-size:.88rem">Progress ' + prog + '%' + (li ? ' (inspected ' + UI.date(li.date) + ')' : '') + '<br>Budget ' + UI.mk(x.costEstimate) + (k ? ', paid ' + UI.mk(paid) + ' to ' + esc(E.st.suppliers[k.supplierId].name) : '') + '</p>' +
+          '<a class="btn small" href="#/verify/Project/' + x.id + '">Verify</a> <button class="btn small" data-act="grievance.create" data-preset=\'' + esc(JSON.stringify({ constituencyId: x.constituencyId })) + '\'>Report a problem</button></div>';
+      }).join('') + '</div>';
+    };
+    pages._publicIndicator = function (iid) {
+      var d = N.byId[iid]; if (!d) return '<div class="alert warn">Unknown indicator.</div>';
+      var nat = P.map(function (_, k) { var a = N.agg(d, 'national', null, k); return a.v; });
+      var x = pubVal(d), h2 = '<div class="toolbar"><a class="btn small" href="#/public">&larr; Local Government and CDF Public Portal</a></div><h1><span class="mono">' + esc(d.code) + '</span> ' + esc(d.name) + '</h1>' +
+        '<div class="grid g2"><div class="card"><dl class="kv"><dt>National value</dt><dd><b>' + N.fmt(d, x.v) + '</b> (' + P[x.k] + ')</dd><dt>Target 2030</dt><dd>' + (d.target ? N.fmt(d, d.target) + (d.tconfirm ? ' (to be confirmed)' : '') : 'Not set') + '</dd><dt>Status</dt><dd>' + UI.badge(N.rating(d, x.v, x.k).label, N.rating(d, x.v, x.k).cls || 'info') + '</dd><dt>MIP-1 alignment</dt><dd>' + esc(d.mip) + '</dd><dt>Source</dt><dd>' + esc(d.from) + '</dd></dl></div>' +
+        '<div class="card"><h3>Trend</h3>' + UI.line([{ l: 'National', v: nat.map(function (v) { return v || 0; }), cls: 's5' }], P, { label: d.name }) + '</div></div>';
+      if (d.nationalOnly) return h2;
+      var rows = N.councilRows(d, x.k).filter(function (r) { return r.v !== null && N.COUNTS.indexOf(r.status) >= 0; }).sort(function (a, b) { return b.v - a.v; });
+      return h2 + '<div class="card" style="margin-top:.9rem"><h3>Councils, ' + P[x.k] + ' (' + rows.length + ' reported)</h3>' + UI.bars(rows.map(function (r) { return { l: r.c.name.replace(' Council', ''), v: r.v }; })) + '</div><p class="mut" style="font-size:.82rem">Simulated data for testing.</p>';
+    };
     return pages;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
