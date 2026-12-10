@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CDF USSD simulator</title>
+<meta name="claude:search" content="USSD phone simulator for the CDF prototype: dial a short code on an on-screen basic phone to track a project, report a problem, suggest a project or verify a payment. A feature-phone screen with keypad beside a session log.">
+<meta name="theme-color" content="#0b6e4f">
+<link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/app.css">
+<style>
+.wrap{max-width:980px;margin:0 auto;padding:1rem;display:grid;gap:1.2rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start}
+.phone{background:#1f2523;border-radius:34px;padding:22px 16px 18px;max-width:320px;margin:auto;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.screen{background:#c9d8c0;border-radius:10px;min-height:250px;padding:12px;font:15px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#16231b;white-space:pre-wrap;word-break:break-word}
+.screen .bar{font-size:11px;display:flex;justify-content:space-between;opacity:.7;margin-bottom:6px}
+.screen input{margin-top:8px;font:inherit;background:#e4eedf;border:1px solid #8ea98a;border-radius:4px;padding:6px;width:100%}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.keys button{background:#38413e;color:#fff;border:0;border-radius:12px;padding:10px 0;font-size:1.05rem;cursor:pointer}
+.keys .send{background:#1f8a5b}.keys .end{background:#b42318}
+.log{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;max-height:360px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:.6rem;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header class="topbar"><span class="brand">CDF USSD simulator<small>Simulated data</small></span><span class="pill" id="mode">...</span><span class="sp"></span><a class="tb" href="index.html">Web system</a></header>
+<div class="wrap">
+  <div>
+    <div class="phone">
+      <div class="screen" id="scr" aria-live="polite"><div class="bar"><span>Airtel MW</span><span id="clock"></span></div><span id="msg">Dial the CDF code to start.</span><input id="inp" aria-label="Reply" autocomplete="off"></div>
+      <div class="keys" id="keys"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>How to test</h3>
+    <ol>
+      <li>Set a phone number, then press <b>Dial</b>. The code is <b id="code"></b>.</li>
+      <li>Type the number of a menu option (or text) and press <b>Send</b>.</li>
+      <li>Try: <b>1</b> then a project number from the web Projects page; <b>2</b> to report a problem; <b>5</b> with a bank reference from a paid voucher.</li>
+    </ol>
+    <div class="field"><label for="phone">Your phone number</label><input id="phone" value="+265 991 234 567"></div>
+    <p class="mut" style="font-size:.85rem">Local mode runs the menu in this page; server mode sends each step to <code>api/ussd.php</code>, the same callback a USSD aggregator would call. Complaints and needs entered here appear in the web system straight away.</p>
+    <h4>Session log</h4><div class="log" id="log"></div>
+  </div>
+</div>
+<div id="toasts"></div>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/sha256.js"></script>
+<script src="assets/js/seed.js"></script>
+<script src="assets/js/engine.js"></script>
+<script src="assets/js/simulate.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/ussd.js"></script>
+<script>
+(function () {
+  var CDF = window.CDF, $ = CDF.UI.$, code = (window.CDF_CONFIG || {}).ussdCode || '*384#', steps = null, sid = '';
+  $('#code').textContent = code;
+  function tick() { var d = new Date(); $('#clock').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); } tick(); setInterval(tick, 30000);
+  function log(s) { var l = $('#log'); l.textContent += s + '\n'; l.scrollTop = l.scrollHeight; }
+  function show(resp) { var end = resp.indexOf('END') === 0; $('#msg').textContent = resp.slice(4); $('#inp').value = ''; $('#inp').style.display = end ? 'none' : ''; if (end) { steps = null; log('-- session ended --'); } else $('#inp').focus(); }
+  function ask(text) {
+    var phone = $('#phone').value.trim();
+    if (CDF.Store.mode === 'server') {
+      var body = 'sessionId=' + encodeURIComponent(sid) + '&serviceCode=' + encodeURIComponent(code) + '&phoneNumber=' + encodeURIComponent(phone) + '&text=' + encodeURIComponent(text);
+      return fetch((window.CDF_CONFIG.apiBase || 'api/index.php').replace('index.php', 'ussd.php'), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body }).then(function (r) { return r.text(); }).then(function (t) { CDF.Store.refresh(); return t; });
+    }
+    return CDF.USSD.handle(text, phone, function (k, id, f, u) { return CDF.Store.run(k, id, f, u); });
+  }
+  function dial() { steps = []; sid = 'SIM' + Date.now(); log('> dial ' + code); $('#msg').textContent = 'Connecting...'; ask('').then(function (r) { log(r); show(r); }); }
+  function send() { if (!steps) { dial(); return; } var v = $('#inp').value.trim(); if (!v) return; steps.push(v.replace(/\*/g, ' ')); log('> ' + v); ask(steps.join('*')).then(function (r) { log(r); show(r); }); }
+  var K = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
+  $('#keys').innerHTML = K.map(function (k) { return '<button data-k="' + k + '">' + k + '</button>'; }).join('') + '<button class="end" id="endB">End</button><button class="send" id="dialB">Dial</button><button class="send" id="sendB">Send</button>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (b) { b.onclick = function () { $('#inp').value += b.getAttribute('data-k'); $('#inp').focus(); }; });
+  $('#dialB').onclick = dial; $('#sendB').onclick = send; $('#endB').onclick = function () { steps = null; $('#msg').textContent = 'Session ended. Press Dial to start again.'; $('#inp').style.display = 'none'; log('-- cancelled --'); };
+  $('#inp').addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); }); $('#inp').style.display = 'none';
+  CDF.Store.init(function (m) { $('#msg').textContent = m; }).then(function () { $('#mode').textContent = CDF.Store.mode === 'server' ? 'Server: api/ussd.php' : 'Local demo data'; $('#msg').textContent = 'Dial ' + code + ' to start.'; });
+})();
+</script>
+</body>
+</html>

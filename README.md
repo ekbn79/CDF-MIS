@@ -1,2 +1,79 @@
-# CDF MIS
-CDF MIS
+# CDF-LGMIS working prototype
+
+A working prototype of the AI-enabled, ledger-anchored Constituency Development Fund (CDF) and Local Governance Management Information System for Malawi. It covers the work from community to national level and back:
+
+- **Web system** (`index.html`): national, regional and council dashboards; an approvals inbox for every role; projects; procurement; NLGFC releases and payments; grievances; electronic document and records management (EDMS); collaboration workspaces; PSIP and council revenue; AI red flags; ledger verification; SMS outbox; lessons exchange; UAT scripts; administration; and a public portal that needs no sign-in.
+- **Mobile field app** (`mobile.html`): an installable, offline-capable PWA for engineers, PMCs, VDCs, citizens, Point of Service operators, records officers and contractors. It uses the phone's camera and GPS.
+- **USSD** (`ussd.html` simulator, `api/ussd.php` gateway): track a project, report a problem (anonymously if wanted), suggest a project, list projects in an area, and verify a payment.
+
+All data is **simulated**. Council names and regions are real. Every person, company, project, amount and reference is fictional.
+
+## Run it in 1 minute
+
+| Where | How | Data |
+| --- | --- | --- |
+| Any browser | Open the published UAT link, or serve the folder with any web server | Local mode: in the browser |
+| Laptop with PHP | `php -S localhost:8080 router.php`, then open http://localhost:8080 | Server mode: SQLite |
+| XAMPP, WAMP or MAMP | Copy the folder to `htdocs/cdf-lgmis`, then open http://localhost/cdf-lgmis | Server mode |
+| Docker | `docker compose up -d`, then open http://localhost:8080 | Server mode, kept in a volume |
+| Linux server | Apache or nginx with PHP 8.1+ and pdo_sqlite (see docs/INSTALL.md) | Server mode |
+| GitHub | Push to `main` with Pages set to GitHub Actions | Local mode |
+
+`assets/js/config.js` sets `mode: "auto"`. The app uses the PHP API when it answers and otherwise runs fully in the browser. Add `?mode=local` or `?mode=server` to a URL to force a mode.
+
+## What it demonstrates
+
+- **SoP control gates** that cannot be skipped:
+  - Gate A: no procurement before appraisal and approval.
+  - Gate B: no release before a signed contract.
+  - Gate C: no payment without an inspected, three-signature works certificate, an NLGFC release and a three-way match.
+  - Gate D: completion needs a 100% inspection and a handover.
+  - Ceiling, threshold, conflict-of-interest, advance cap and role and scope checks apply to every step.
+- **AI integrity rules (14)** re-run on every change. They cover:
+  - duplicate projects and overlap with PSIP projects
+  - BoQ prices above the unit-cost library
+  - split tenders and linked bidders
+  - evaluator conflicts of interest
+  - recent bank-account changes
+  - inspections outside the GPS geofence and reused photos
+  - certified progress above inspected progress
+  - duplicate invoices and duplicate bursary beneficiaries
+  - stalled projects
+  - statistical cost outliers
+- **Hash-chained ledger:**
+  - Each key event stores the record's SHA-256 fingerprint and links to the previous block.
+  - Tampering with a record or a block is detected, as the tamper demo shows.
+  - In server mode, PHP re-hashes every block before accepting it.
+- **Omnichannel:** web, mobile, USSD, Points of Service and SMS alerts all run on one engine. A complaint made by USSD appears on the web dashboard straight away.
+
+## Folder map
+
+```
+index.html, mobile.html, ussd.html   the three front ends
+assets/js/config.js                  mode, API address, USSD code, control rules
+assets/js/engine.js                  workflow actions, gates, AI rules, ledger (no DOM; also runs in Node)
+assets/js/seed.js, simulate.js       simulated national data and lifecycle simulation
+assets/js/store.js                   local (browser) and server (PHP) storage behind one interface
+assets/js/app.js, mobile.js, ussd.js user interfaces; ui.js shared helpers; uat.js UAT scripts and self-test
+api/                                 PHP API (index.php), USSD gateway (ussd.php), shared code (bootstrap.php)
+config/                              Apache vhost, nginx, php.ini
+docs/                                INSTALL, ARCHITECTURE, CONFIGURATION, UAT plan and scripts
+tests/                               run-tests.js (Node), e2e.js (Playwright), api-test.sh (curl)
+Dockerfile, docker-compose.yml, .github/workflows/pages.yml, .htaccess, router.php, .env.example
+```
+
+## Tests
+
+```
+node tests/run-tests.js                      # 73 checks, no dependencies
+node tests/e2e.js http://localhost:8080/     # browser test (needs Playwright)
+tests/api-test.sh http://localhost:8080      # server-mode API test
+```
+
+## Important limits of a prototype
+
+- Sign-in has no passwords. Production uses the national ID with two-factor authentication.
+- The server API has no user authentication. Protect a UAT server with HTTP basic authentication or a VPN.
+- IFMIS, bank, SMS, PSIP and NRB integrations are simulated.
+- The ledger is a hash chain in SQLite. Production writes the same blocks to a permissioned ledger.
+- See docs/ARCHITECTURE.md for the path from prototype to production.
