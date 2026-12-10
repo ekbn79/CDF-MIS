@@ -1,0 +1,40 @@
+# Builds the iPhone field app on a Mac runner: a Simulator build and an unsigned device build,
+# with a launch test on the Simulator. Installing on real iPhones needs an Apple Developer account
+# and signing (see docs/IOS_APP.md); when the IOS_* secrets are set, a signed ad-hoc .ipa is also made.
+name: Build iOS field app
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ios:
+    runs-on: macos-15
+    env:
+      IOS_CERT_P12: ${{ secrets.IOS_CERT_P12 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tests/run-tests.js
+      - name: Build iOS app
+        run: tools/ios/build-ios.sh "${{ github.run_number }}" "1.0.${{ github.run_number }}"
+      - name: Launch test on the iOS Simulator
+        run: tools/ios/smoke-test.sh
+      - name: Signed ad-hoc build (only when Apple signing secrets are set)
+        if: env.IOS_CERT_P12 != ''
+        env:
+          IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        run: tools/ios/sign-adhoc.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cdf-field-ios
+          path: build/out/
