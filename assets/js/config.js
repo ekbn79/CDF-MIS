@@ -10,6 +10,10 @@ window.CDF_CONFIG = {
   fiscalYear: "2026/27",
   currency: "MWK",
   pilotCouncils: ["KAR", "DED", "ZOD"],
+  /* Scan-to-capture OCR. engine: "auto" (server OCR in server mode if available, else on the
+     device), "device", "server" or "simulate" (demo samples only, for automated tests).
+     languages: Tesseract models in vendorPath/lang, e.g. "eng" or "eng+nya". */
+  ocr: { engine: "auto", languages: "eng", vendorPath: "assets/vendor/tesseract/", server: true },
   rules: {
     geofenceMetres: 200,
     inspectionWindowDays: 14,

@@ -3,6 +3,7 @@
 A working prototype of the AI-enabled, ledger-anchored Constituency Development Fund (CDF) and Local Governance Management Information System for Malawi. It covers the work from community to national level and back:
 
 - **Web system** (`index.html`): national, regional and council dashboards; an approvals inbox for every role; projects; procurement; NLGFC releases and payments; grievances; electronic document and records management (EDMS); collaboration workspaces; PSIP and council revenue; AI red flags; ledger verification; SMS outbox; lessons exchange; UAT scripts; administration; and a public portal that needs no sign-in.
+- **Data capture** (web page Data capture, and Scan / forms in the mobile app): seven web forms for the key records (community need, complaint, site inspection and progress, works certificate request, contractor invoice, document registration, project proposal); printable paper forms; **scan-to-capture**, where a photo of a filled paper form is read by OCR on the device (works offline) and shown for review before saving; CSV import with a template and per-row results; and EDMS **digitisation by council section and sector** (scan new multi-page records, add pages, new versions). CSV export stays on the Projects and UAT pages.
 - **Mobile field app** (`mobile.html`): an installable, offline-capable PWA for engineers, PMCs, VDCs, citizens, Point of Service operators, records officers and contractors. It uses the phone's camera and GPS.
 - **USSD** (`ussd.html` simulator, `api/ussd.php` gateway): track a project, report a problem (anonymously if wanted), suggest a project, list projects in an area, and verify a payment.
 
@@ -54,6 +55,9 @@ assets/js/config.js                  mode, API address, USSD code, control rules
 assets/js/engine.js                  workflow actions, gates, AI rules, ledger (no DOM; also runs in Node)
 assets/js/seed.js, simulate.js       simulated national data and lifecycle simulation
 assets/js/store.js                   local (browser) and server (PHP) storage behind one interface
+assets/js/forms.js                   capture form templates, OCR text parser, CSV import (no DOM)
+assets/js/capture.js                 web forms, paper forms, scan and review, scan queue, EDMS digitisation
+assets/vendor/tesseract/             bundled on-device OCR engine (Tesseract.js, Apache 2.0)
 assets/js/app.js, mobile.js, ussd.js user interfaces; ui.js shared helpers; uat.js UAT scripts and self-test
 api/                                 PHP API (index.php), USSD gateway (ussd.php), shared code (bootstrap.php)
 config/                              Apache vhost, nginx, php.ini
@@ -65,7 +69,7 @@ Dockerfile, docker-compose.yml, .github/workflows/pages.yml, .htaccess, router.p
 ## Tests
 
 ```
-node tests/run-tests.js                      # 73 checks, no dependencies
+node tests/run-tests.js                      # 109 checks, no dependencies
 node tests/e2e.js http://localhost:8080/     # browser test (needs Playwright)
 tests/api-test.sh http://localhost:8080      # server-mode API test
 ```
@@ -75,5 +79,7 @@ tests/api-test.sh http://localhost:8080      # server-mode API test
 - Sign-in has no passwords. Production uses the national ID with two-factor authentication.
 - The server API has no user authentication. Protect a UAT server with HTTP basic authentication or a VPN.
 - IFMIS, bank, SMS, PSIP and NRB integrations are simulated.
+- Scan-to-capture reads printed text and neat capital letters well; handwriting varies, so every scan is reviewed by a person before it is saved. Production adds a handwriting-capable extraction model.
+- The bundled OCR engine adds about 11 MB to the repository; a phone downloads about 6 MB of it on the first scan and then works offline.
 - The ledger is a hash chain in SQLite. Production writes the same blocks to a permissioned ledger.
 - See docs/ARCHITECTURE.md for the path from prototype to production.

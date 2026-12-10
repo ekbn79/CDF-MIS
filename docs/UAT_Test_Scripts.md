@@ -413,6 +413,105 @@ Use the UAT test scripts page in the web system to mark each script Pass, Fail o
 
 **Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
 
+### UAT-25 Capture a community need with a web form
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| Data capture | VDC secretary | Web |
+
+**Steps**
+
+1. Open Data capture and choose Fill in on CDF-F01 Community need.
+2. Leave What is needed empty and save.
+3. Fill every required field and save.
+
+**Expected result:** The first save is refused and the missing field is marked; the second creates a need with channel Web form, an SMS to the phone given and a NEED_SUBMITTED ledger block.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-26 Scan a filled paper form
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| Data capture | VDC secretary (then Works engineer) | Web or mobile app |
+
+**Steps**
+
+1. Open Data capture, choose Print blank on CDF-F01 and fill the printed form by hand in capital letters (or use the filled sample in the scan dialog).
+2. Choose Scan paper and photograph the page.
+3. Check the review form: each field shows read, check or missing; correct anything marked and confirm.
+4. As Works engineer, scan a CDF-F03 site inspection form for an active Karonga contract.
+
+**Expected result:** The form code is detected, fields are filled from the page, nothing is saved before confirmation, and after confirmation the record is created and the scanned page is filed in the EDMS as Paper form evidence with its fingerprint and OCR text.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-27 Scan offline and read later
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| Data capture | Works engineer | Mobile app |
+
+**Steps**
+
+1. Open the mobile app once online, then choose Scan / forms and Prepare scanning for offline use.
+2. Turn on flight mode, scan a paper form and save it.
+3. Repeat on a device where OCR was never prepared: choose Save scan and read later; then go online and choose Read now under Scans waiting.
+
+**Expected result:** With OCR prepared the form is read without a network. Without OCR the scan is kept on the device and is read and reviewed later.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-28 Import needs from CSV
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| Data capture | VDC secretary | Web |
+
+**Steps**
+
+1. Open Import CSV on CDF-F01 and download the template.
+2. Add three rows, one with an unknown constituency.
+3. Import the file.
+
+**Expected result:** Two rows are saved with channel CSV import and the bad row is listed with its row number and reason.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-29 Digitise records by section and sector
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| EDMS | Records officer | Mobile app |
+
+**Steps**
+
+1. In the mobile app choose Scan / forms, then Digitise council records.
+2. Choose section Education and sector Education, and photograph three pages of a paper file.
+3. Give the record a title and paper file reference and confirm.
+4. On an existing record choose Add pages, then New version.
+5. In the web EDMS filter by section and sector and open Records by council section and sector.
+
+**Expected result:** The record is filed under Education / Education with 3 pages; adding pages and a new version re-anchors it, the ledger still matches, earlier versions stay in its history, and the matrix counts records and pages per section and sector.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-30 Controls apply to captured data
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| Data capture | Citizen, then CDF Committee chair | Web |
+
+**Steps**
+
+1. As Citizen open Data capture: only the need and complaint forms are offered.
+2. As CDF Committee chair capture a CDF-F07 project proposal without the ranking minutes reference, then with a cost above the ceiling.
+3. As Finance officer scan a CDF-F05 invoice for a certificate that NLGFC has not released.
+
+**Expected result:** Each attempt is refused with the reason: missing minutes, ceiling control, Gate C. A valid proposal is created as Proposed and waits for appraisal.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
 ## 9. Sign-off
 
 | Role | Name | Signature | Date |
