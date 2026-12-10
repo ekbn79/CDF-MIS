@@ -1,0 +1,17 @@
+# docker compose up -d   then open http://localhost:8080
+services:
+  cdf-lgmis:
+    build: .
+    image: cdf-lgmis-prototype:latest
+    ports:
+      - "8080:80"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CDF_NAME: "CDF-LGMIS UAT (Docker)"
+    volumes:
+      - cdf-data:/var/www/html/data
+    restart: unless-stopped
+volumes:
+  cdf-data:

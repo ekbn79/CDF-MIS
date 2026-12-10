@@ -1,0 +1,43 @@
+# Publishes the prototype to GitHub Pages in local mode (no PHP on Pages: data lives in each
+# tester's browser). Settings > Pages > Source: GitHub Actions.
+name: Deploy UAT site to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tests/run-tests.js
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build static site in local mode
+        run: |
+          mkdir -p _site
+          cp -r index.html mobile.html ussd.html sw.js manifest.webmanifest assets _site/
+          sed -i 's/mode: "auto"/mode: "local"/' _site/assets/js/config.js
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

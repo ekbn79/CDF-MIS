@@ -1,0 +1,13 @@
+{
+  "name": "cdf-lgmis-prototype",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CDF and Local Governance MIS prototype: web, mobile PWA and USSD with simulated data",
+  "scripts": {
+    "test": "node tests/run-tests.js",
+    "serve": "php -S localhost:8080 router.php",
+    "serve:static": "python3 -m http.server 8080",
+    "e2e": "node tests/e2e.js http://localhost:8080/"
+  },
+  "license": "UNLICENSED"
+}
