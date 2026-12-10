@@ -23,6 +23,9 @@
     for (var i = 0; i < colls.length; i++) { var r = st[colls[i]][id]; if (r && r.projectId) return '<a href="#/project/' + encodeURIComponent(r.projectId) + '" title="Opens project ' + esc(r.projectId) + '">' + esc(id) + '</a>'; }
     if (st.suppliers[id]) return '<span title="' + esc(st.suppliers[id].name) + '">' + esc(id) + '</span>';
     if (st.psip[id]) return '<a href="#/psip/' + st.psip[id].councilId + '">' + esc(id) + '</a>';
+    if (st.indValues && st.indValues[id]) return '<a href="#/indicators/ind/' + st.indValues[id].indicatorId + '/' + st.indValues[id].councilId + '">' + esc(id) + '</a>';
+    if (st.hazards && st.hazards[id]) return '<a href="#/integrations/dodma">' + esc(id) + '</a>';
+    if (st.beneficiaries && st.beneficiaries[id]) return '<a href="#/integrations/nrb">' + esc(id) + '</a>';
     if (st.grievances[id]) return '<a href="#/grievances/' + id + '">' + esc(id) + '</a>';
     return esc(id);
   };

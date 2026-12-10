@@ -78,3 +78,7 @@ body.mobile .modal-back{padding:0;align-items:flex-end}body.mobile .modal{border
 .ocrtext pre{white-space:pre-wrap;font-size:.75rem;max-height:12rem;overflow:auto;background:#f6f8f7;padding:.5rem;border-radius:6px}
 .scanq,.capform{display:flex;gap:.6rem;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:.5rem 0;flex-wrap:wrap}.scanq{justify-content:flex-start}.scanq img{width:48px;height:64px;object-fit:cover;border:1px solid var(--line);border-radius:4px}
 .capfab{position:fixed;right:.8rem;bottom:4.6rem;z-index:30;background:var(--g);color:#fff;border:0;border-radius:24px;padding:.7rem 1rem;font:inherit;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+
+.topbar .brand .arms{height:28px;width:auto;vertical-align:middle;margin-right:.45rem;background:#fff;border-radius:5px;padding:1px}
+.portal-head{display:flex;align-items:center;gap:.8rem;margin-bottom:.4rem}.portal-head img{height:64px;width:auto;background:#fff;border-radius:8px;padding:2px}.portal-head h1{margin:0}
+@media (max-width:640px){.portal-head img{height:48px}.topbar .brand .arms{height:24px}}

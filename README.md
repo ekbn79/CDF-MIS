@@ -30,7 +30,7 @@ All data is **simulated**. Council names and regions are real. Every person, com
   - Gate C: no payment without an inspected, three-signature works certificate, an NLGFC release and a three-way match.
   - Gate D: completion needs a 100% inspection and a handover.
   - Ceiling, threshold, conflict-of-interest, advance cap and role and scope checks apply to every step.
-- **AI integrity rules (14)** re-run on every change. They cover:
+- **AI integrity rules (17)** re-run on every change. They cover:
   - duplicate projects and overlap with PSIP projects
   - BoQ prices above the unit-cost library
   - split tenders and linked bidders
@@ -41,11 +41,17 @@ All data is **simulated**. Council names and regions are real. Every person, com
   - duplicate invoices and duplicate bursary beneficiaries
   - stalled projects
   - statistical cost outliers
+  - CDF projects in DoDMA high-risk hazard zones without resilience measures
+  - bursaries paid on an ID that failed NRB verification
+  - development indicator values that jump sharply against last year
 - **Hash-chained ledger:**
   - Each key event stores the record's SHA-256 fingerprint and links to the previous block.
   - Tampering with a record or a block is detected, as the tamper demo shows.
   - In server mode, PHP re-hashes every block before accepting it.
 - **Omnichannel:** web, mobile, USSD, Points of Service and SMS alerts all run on one engine. A complaint made by USSD appears on the web dashboard straight away.
+
+- **National development indicators** (Ministry of Local Government, Unity and Culture): 16 indicators aligned to Malawi 2063 / MIP-1 (NPC Indicator Handbook codes where they exist), SDGs and proposed local government codes. System indicators are calculated live from CDF-LGMIS data down to constituency level; council indicators move from Draft to Reported (M&E officer), Validated (DPD), Approved (Controlling Officer, anchored) and Accepted (MoLGUC), roll up to region and nation with an on-track rating, and are published to the NPC MIP-1 dashboard.
+- **Links with NRB, UBR and DoDMA** (simulated partner systems): NRB identity verification for bursaries (match or no match, ID number never stored), two-way UBR / Malawi Social Registry link (council totals and poverty band in; bursary awards and household update referrals out) and two-way DoDMA DRMIS link (events and hazard zones in; CDF asset register and damage reports out). Every exchange goes through one gate that enforces the data sharing agreement (purpose, fields each way, active term) under the Data Protection Act 2024 and is fingerprinted on the ledger. See `docs/INTEGRATIONS.md`.
 
 ## Folder map
 

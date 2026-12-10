@@ -47,7 +47,7 @@
   /* ---------- server mode ---------- */
   function fromServer(j) {
     var st = { meta: {}, ledger: j.ledger || [] };
-    ['regions', 'councils', 'constituencies', 'wards', 'designs', 'suppliers', 'persons', 'users', 'needs', 'projects', 'appraisals', 'cases', 'bids', 'contracts', 'inspections', 'certificates', 'payments', 'releases', 'documents', 'workspaces', 'posts', 'grievances', 'notifications', 'psip', 'revenue', 'transfers', 'beneficiaries', 'flagReviews', 'audit'].forEach(function (c) { st[c] = (j.records && j.records[c]) || {}; });
+    ['regions', 'councils', 'constituencies', 'wards', 'designs', 'suppliers', 'persons', 'users', 'needs', 'projects', 'appraisals', 'cases', 'bids', 'contracts', 'inspections', 'certificates', 'payments', 'releases', 'documents', 'workspaces', 'posts', 'grievances', 'notifications', 'psip', 'revenue', 'transfers', 'beneficiaries', 'flagReviews', 'audit'].concat(Object.keys(j.records || {}).filter(function (c) { return c[0] !== '_'; })).forEach(function (c) { st[c] = (j.records && j.records[c]) || {}; });
     if (j.records && j.records._meta && j.records._meta.meta) st.meta = j.records._meta.meta;
     E.load(st); E.seq = {}; S.version = j.version;
   }

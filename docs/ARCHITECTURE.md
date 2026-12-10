@@ -19,6 +19,10 @@
 
 The workflow engine (`engine.js`) is plain JavaScript with no screen code. The same file runs in the web system, the mobile app, the USSD simulator and the Node tests, so every channel applies identical rules. The PHP server stores records and the ledger, refuses stale or forged writes, and runs the USSD menu for real phones.
 
+### National indicators and partner links
+
+`national.js` (engine level, no screen code) holds the indicator catalogue, roll-up and rating, the indicator reporting actions, the simulated NRB, UBR and DoDMA back ends and `N.exchange`, the single gate every partner call passes. `national-ui.js` draws the Development indicators and NRB, UBR and DoDMA links pages. The seed data for both is plain records added by `CDF.build` with no ledger blocks, so the web, mobile and USSD pages keep one shared base ledger. See `docs/INTEGRATIONS.md` for the interface contracts.
+
 ## 2. Data model (collections)
 
 | Collection | Key fields | Notes |
@@ -38,6 +42,9 @@ The workflow engine (`engine.js`) is plain JavaScript with no screen code. The s
 | grievances | GRV- | channel, category, anonymity, SLA, routing, responses |
 | psip, revenue, transfers | per council | simulated national budget and council finance feeds |
 | beneficiaries | BUR- | bursary list with hashed national ID |
+| indicators, indValues | IND-01, IV-06-KAR-2627 | indicator catalogue; council value per period with status history, evidence and last year's value |
+| dsas, exchanges | DSA-NRB, EXG-000001 | data sharing agreements (legal basis, purposes, fields each way, retention, DPIA); log of every exchange (metadata only) |
+| partnerStats, disasters, hazards, referrals | UBR-KAR, DRMIS-..., HZ-KAR-01, REF- | UBR council totals, DoDMA events and hazard zones, household update referrals to UBR |
 | flagReviews | rule key | outcome of human review of an AI flag |
 | notifications, audit | N, A | SMS outbox; audit trail of every action |
 | ledger | block index | i, ts, type, record type and id, data hash, previous hash, actor, block hash |
@@ -71,7 +78,7 @@ In production, the same block payload is written to a permissioned ledger (for e
 
 ## 5. AI integrity engine
 
-Rules R1 to R14 are listed in `engine.js` (`E.flags`). They are deliberately explainable:
+Rules R1 to R17 are listed in `engine.js` (`E.flags`). They are deliberately explainable:
 - Each flag carries the evidence ("why") and the linked records.
 - A person must review it, and the outcome is anchored on the ledger.
 - R14 is a statistical outlier test (z-score of unit cost within a design).
@@ -95,7 +102,7 @@ The design specification adds machine-learning models (anomaly detection, docume
 | Demo sign-in | National ID (NRB) and two-factor authentication, single sign-on, attribute-based access |
 | SQLite, one table of JSON | PostgreSQL with a normalised schema, read replicas and a document store for the EDMS |
 | Hash chain in the database | Permissioned ledger nodes at MoLGUC, NLGFC and NAO |
-| Simulated IFMIS, bank, SMS, PSIP and NRB | Integration layer (API gateway, message queue) with each system |
+| Simulated IFMIS, bank, SMS, PSIP, NRB, UBR, DoDMA and NPC | Integration layer (API gateway, message queue) with each system |
 | Files fingerprinted on the device | Object storage with OCR, virus scanning and a retention engine |
 | Tesseract OCR of printed and block-capital forms, with human review | Add a handwriting-capable extraction model trained on real Malawian forms (English and Chichewa); keep the review step |
 | Rules-based AI | Rules plus trained models, with model risk management |

@@ -18,16 +18,18 @@ const base = process.argv[2] || 'http://localhost:8080/', shots = process.argv[3
     await page.goto(base + (base.includes('?') ? '' : '?mode=local'));
     await page.waitForSelector('[data-user]', { timeout: 60000 });
     if (shots) await page.screenshot({ path: shots + '/' + vp.tag + '_login.png' });
-    const roles = vp.tag === 'desk' ? ['u-co', 'u-molg', 'u-ia', 'u-sup', 'u-admin', 'u-eng'] : ['u-eng', 'u-molg'];
+    const roles = vp.tag === 'desk' ? ['u-co', 'u-molg', 'u-ia', 'u-sup', 'u-admin', 'u-eng', 'u-me', 'u-dpd'] : ['u-eng', 'u-molg'];
     for (const r of roles) {
       await page.evaluate(id => { CDF.App.setUser(id); location.hash = '#/x'; }, r);
-      for (const h of ['#/dash', '#/inbox', '#/capture', '#/projects', '#/map', '#/procurement', '#/payments', '#/grievances', '#/edms', '#/ws', '#/psip', '#/psip/KAR', '#/flags', '#/ledger', '#/sms', '#/learn', '#/uat', '#/admin', '#/dash/region/N', '#/dash/council/KAR']) await visit(page, h, vp.tag + '_' + r + '_' + h);
+      for (const h of ['#/dash', '#/inbox', '#/capture', '#/projects', '#/map', '#/procurement', '#/payments', '#/grievances', '#/edms', '#/ws', '#/psip', '#/psip/KAR', '#/flags', '#/ledger', '#/sms', '#/indicators', '#/indicators/council/KAR', '#/indicators/region/S', '#/indicators/ind/IND-01', '#/indicators/ind/IND-10/KAR', '#/indicators/ind/IND-16', '#/indicators/report', '#/indicators/report/KAR', '#/integrations', '#/integrations/nrb', '#/integrations/ubr', '#/integrations/dodma', '#/integrations/dsa', '#/learn', '#/uat', '#/admin', '#/dash/region/N', '#/dash/council/KAR']) await visit(page, h, vp.tag + '_' + r + '_' + h);
       const pid = await page.evaluate(() => Object.keys(CDF.E.st.projects).filter(k => k.indexOf('KAR') > 0 && CDF.E.contractOf(k))[0]);
       await visit(page, '#/project/' + pid, vp.tag + '_' + r + '_project');
       const ws = await page.evaluate(() => Object.keys(CDF.E.st.workspaces)[0]);
       await visit(page, '#/ws/' + ws, vp.tag + '_' + r + '_workspace');
     }
     await visit(page, '#/public', vp.tag + '_public');
+    await visit(page, '#/public/ind/IND-06', vp.tag + '_public_indicator');
+    await visit(page, '#/public/ind/IND-16', vp.tag + '_public_indicator_nat');
     await page.close();
   }
   // a real click-through: approve the first item in the Controlling Officer inbox
