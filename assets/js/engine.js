@@ -44,9 +44,13 @@
     Document: function (d) { var v = { id: d.id, title: d.title, sha256: d.sha256 }; if (d.pageHashes && d.pageHashes.length > 1) v.pages = d.pageHashes; if (d.version > 1) v.version = d.version; return v; },
     Need: function (n) { return { id: n.id, constituencyId: n.constituencyId, sector: n.sector, description: n.description }; },
     Grievance: function (g) { return { id: g.id, category: g.category, text: g.text }; },
-    FlagReview: function (f) { return { id: f.id, outcome: f.outcome }; }
+    FlagReview: function (f) { return { id: f.id, outcome: f.outcome }; },
+    // national development indicators and data exchanges with NRB, UBR, DoDMA and NPC: only
+    // non-personal metadata is fingerprinted, never an ID number or a household record
+    IndicatorValue: function (v) { return { id: v.id, indicatorId: v.indicatorId, councilId: v.councilId, period: v.period, value: v.value }; },
+    Exchange: function (x) { return { id: x.id, partner: x.partner, op: x.op, direction: x.direction, fields: x.fields, count: x.count, payloadHash: x.payloadHash }; }
   };
-  var COLL = { Project: 'projects', ProcurementCase: 'cases', Contract: 'contracts', Release: 'releases', Inspection: 'inspections', Certificate: 'certificates', Payment: 'payments', Document: 'documents', Need: 'needs', Grievance: 'grievances', FlagReview: 'flagReviews' };
+  var COLL = { Project: 'projects', ProcurementCase: 'cases', Contract: 'contracts', Release: 'releases', Inspection: 'inspections', Certificate: 'certificates', Payment: 'payments', Document: 'documents', Need: 'needs', Grievance: 'grievances', FlagReview: 'flagReviews', IndicatorValue: 'indValues', Exchange: 'exchanges' };
   E.COLL = COLL;
   E.anchor = function (eventType, rt, rec, actorRole) {
     var L = E.st.ledger, prev = L.length ? L[L.length - 1].h : '0'.repeat(64);
@@ -314,7 +318,7 @@
     run: function (k) { k.value = Math.round(k.value * 1.1); E.put('contracts', k); return 'Contract value changed outside the workflow. Open Verify to see the mismatch.'; } };
 
   function setStatus(p, s) { p.status = s; p.history = p.history || []; p.history.push({ d: E.today(), s: s }); E.put('projects', p); }
-  E.getObj = function (on, id) { var m = { project: 'projects', need: 'needs', case: 'cases', contract: 'contracts', certificate: 'certificates', payment: 'payments', release: 'releases', grievance: 'grievances', document: 'documents', workspace: 'workspaces' }; if (on === 'flag') return E.flags().filter(function (f) { return f.key === id; })[0]; return m[on] ? E.st[m[on]][id] : null; };
+  E.getObj = function (on, id) { var m = { project: 'projects', need: 'needs', case: 'cases', contract: 'contracts', certificate: 'certificates', payment: 'payments', release: 'releases', grievance: 'grievances', document: 'documents', workspace: 'workspaces', indvalue: 'indValues', beneficiary: 'beneficiaries', dsa: 'dsas', disaster: 'disasters', council: 'councils' }; if (on === 'flag') return E.flags().filter(function (f) { return f.key === id; })[0]; return m[on] && E.st[m[on]] ? E.st[m[on]][id] : null; };
   E.can = function (key, obj, user) {
     var a = A[key]; if (!a) return 'Unknown action';
     if (user && a.roles.indexOf('*') < 0 && a.roles.indexOf(user.role) < 0) return 'Your role (' + user.role + ') cannot do this';
@@ -362,6 +366,12 @@
     var ph = {}; vals(st.inspections).forEach(function (x) { if (x.distance > (cfg.geofenceMetres || 200)) add('R6', 'medium', 'Inspection outside project geofence', [x.id, x.projectId], x.distance + ' m from project location', x.councilId); if (ph[x.photoHash] && ph[x.photoHash].projectId !== x.projectId) add('R7', 'high', 'Same photo used for different projects', [ph[x.photoHash].id, x.id], 'Identical image fingerprint', x.councilId); else ph[x.photoHash] = x; });
     // R10 duplicate beneficiaries
     var nid = {}; vals(st.beneficiaries).forEach(function (b) { if (nid[b.nidHash]) add('R10', 'high', 'Bursary beneficiary listed twice', [nid[b.nidHash].id, b.id], 'Same national ID in ' + nid[b.nidHash].councilId + ' and ' + b.councilId, b.councilId); else nid[b.nidHash] = b; });
+    // R15 project in a DoDMA high-risk hazard zone without resilience measures
+    vals(st.hazards).forEach(function (z) { if (z.level !== 'High') return; P.forEach(function (p) { if (p.councilId === z.councilId && !p.resilience && ['Approved', 'In procurement', 'Contracted', 'In progress'].indexOf(p.status) >= 0 && dist(p.lat, p.lng, z.lat, z.lng) < z.radiusM) add('R15', 'medium', 'Project in a DoDMA high-risk hazard zone', [p.id, z.id], z.hazard + ' zone (' + z.source + '); no resilience measures recorded', p.councilId); }); });
+    // R16 bursary paid although the national ID failed NRB verification
+    vals(st.beneficiaries).forEach(function (b) { if (b.nrb && (b.nrb.result === 'No match' || b.nrb.result === 'Deceased') && b.status === 'Paid') add('R16', 'high', 'Bursary paid on an ID that failed NRB verification', [b.id], 'NRB result: ' + b.nrb.result + ' (checked ' + b.nrb.checkedOn + ')', b.councilId); });
+    // R17 indicator value jumps sharply against the previous year (data quality)
+    vals(st.indValues).forEach(function (v) { if (!v.prev || !v.value || ['Reported', 'Validated', 'Approved'].indexOf(v.status) < 0) return; var ch = Math.abs(v.value - v.prev) / Math.max(Math.abs(v.prev), 1e-9); if (ch > (cfg.indicatorJumpPct || 0.5)) add('R17', 'medium', 'Indicator value changed sharply', [v.id], v.indicatorId + ' ' + v.period + ': ' + v.prev + ' to ' + v.value + ' (' + Math.round(ch * 100) + '%); check the evidence', v.councilId); });
     // R12 stalled
     vals(st.contracts).forEach(function (k) { if (k.status !== 'Active') return; var li = E.lastInsp(k.id); var last = li ? li.date : k.signedOn; if (last && days(last, E.today()) > 90) add('R12', 'medium', 'Project stalled: no inspection for 90+ days', [k.projectId, k.id], 'Last activity ' + last, k.councilId); });
     // R14 statistical anomaly: cost per unit z-score within design
@@ -369,14 +379,14 @@
     Object.keys(byD).forEach(function (d) { var a = byD[d]; if (a.length < 8) return; var m = a.reduce(function (s, x) { return s + x; }, 0) / a.length, sd = Math.sqrt(a.reduce(function (s, x) { return s + (x - m) * (x - m); }, 0) / a.length) || 1; P.forEach(function (p) { if (p.designId === d && p.qty) { var z = (p.costEstimate / p.qty - m) / sd; if (z > 2.5) add('R14', 'medium', 'Statistical cost anomaly', [p.id], 'Unit cost z-score ' + z.toFixed(1) + ' among ' + a.length + ' similar projects', p.councilId); } }); });
     E._flags = out; return out;
   };
-  E.RULES = { R1: 'Duplicate or overlapping project', R2: 'BoQ above library', R3: 'Split tender', R4: 'Linked bidders', R5: 'Recent bank account change', R6: 'Outside geofence', R7: 'Reused photo', R8: 'Certified above inspected', R9: 'Duplicate invoice', R10: 'Duplicate beneficiary', R12: 'Stalled project', R13: 'Evaluator conflict', R14: 'Statistical cost anomaly' };
+  E.RULES = { R1: 'Duplicate or overlapping project', R2: 'BoQ above library', R3: 'Split tender', R4: 'Linked bidders', R5: 'Recent bank account change', R6: 'Outside geofence', R7: 'Reused photo', R8: 'Certified above inspected', R9: 'Duplicate invoice', R10: 'Duplicate beneficiary', R12: 'Stalled project', R13: 'Evaluator conflict', R14: 'Statistical cost anomaly', R15: 'Hazard zone without resilience', R16: 'Bursary on failed NRB check', R17: 'Indicator jump' };
   E.riskOf = function (pid) { return E.flags().filter(function (f) { return f.open && f.refs.some(function (r) { return r === pid || (E.st.contracts[r] && E.st.contracts[r].projectId === pid) || (E.st.payments[r] && E.st.payments[r].projectId === pid) || (E.st.certificates[r] && E.st.certificates[r].projectId === pid) || (E.st.inspections[r] && E.st.inspections[r].projectId === pid) || (E.st.cases[r] && E.st.cases[r].projectId === pid); }); }).reduce(function (s, f) { return s + (f.sev === 'high' ? 40 : 20); }, 0); };
 
   /* ---------------- Inbox: what is waiting for this user ---------------- */
   E.inbox = function (user) {
     var items = [], st = E.st;
-    function chk(on, coll) { vals(st[coll]).forEach(function (o) { E.available(on, o, user).forEach(function (a) { if (a.ok === true && ['case.simBids', 'admin.tamper', 'inspection.submit', 'project.return', 'case.bid', 'ws.post', 'ws.invite', 'grievance.respond', 'doc.update'].indexOf(a.key) < 0) items.push({ on: on, id: o.id, key: a.key, label: a.label, gate: a.gate, since: o.requested || o.raised || o.created || o.proposedOn || o.submittedOn || o.received || o.opened || o.captured || '' }); }); }); }
-    chk('need', 'needs'); chk('project', 'projects'); chk('case', 'cases'); chk('contract', 'contracts'); chk('release', 'releases'); chk('certificate', 'certificates'); chk('payment', 'payments'); chk('document', 'documents');
+    function chk(on, coll) { vals(st[coll]).forEach(function (o) { E.available(on, o, user).forEach(function (a) { if (a.ok === true && ['case.simBids', 'admin.tamper', 'inspection.submit', 'project.return', 'case.bid', 'ws.post', 'ws.invite', 'grievance.respond', 'doc.update', 'indicator.return', 'project.resilience', 'dodma.reportDamage', 'beneficiary.verify', 'ubr.lookup'].indexOf(a.key) < 0) items.push({ on: on, id: o.id, key: a.key, label: a.label, gate: a.gate, since: o.requested || o.raised || o.created || o.proposedOn || o.submittedOn || o.received || o.opened || o.captured || '' }); }); }); }
+    chk('need', 'needs'); chk('project', 'projects'); chk('case', 'cases'); chk('contract', 'contracts'); chk('release', 'releases'); chk('certificate', 'certificates'); chk('payment', 'payments'); chk('document', 'documents'); if (st.indValues) chk('indvalue', 'indValues');
     if (['dpd', 'co', 'auditor', 'acb', 'admin'].indexOf(user.role) >= 0) vals(st.grievances).forEach(function (g) { if (g.status !== 'Closed' && E.inScope(user, g) && (user.role !== 'acb' || g.category === 'Corruption or fraud')) items.push({ on: 'grievance', id: g.id, key: 'grievance.respond', label: 'Respond: ' + g.category, since: g.received }); });
     items.forEach(function (i) { i.age = i.since ? days(i.since, E.today()) : 0; i.late = i.age > (E.cfg().approvalSlaDays || 5); });
     return items.sort(function (a, b) { return b.age - a.age; });

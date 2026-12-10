@@ -14,11 +14,11 @@ User acceptance testing (UAT) confirms that the prototype supports the CDF and l
 | UAT site (local mode) | The published UAT link, GitHub Pages, or any copy opened from a web server |
 | UAT server (server mode) | Apache/XAMPP, Linux server or Docker install (docs/INSTALL.md) |
 | Browsers | Current Chrome, Edge, Firefox, Safari; Android Chrome for the mobile app |
-| Test data | Simulated: 35 councils, 229 constituencies, about 410 projects at every stage, 70 suppliers, PSIP, revenue, deliberate red-flag cases |
+| Test data | Simulated: 35 councils, 229 constituencies, about 410 projects at every stage, 70 suppliers, PSIP, revenue, 16 development indicators, simulated NRB, UBR and DoDMA systems, deliberate red-flag cases |
 | Sign-in | Choose a demo role on the sign-in page (no passwords in the prototype) |
 
 ## 3. Roles taking part
-Community: citizen, VDC secretary, PMC chairperson, Point of Service operator. Council: CDF Committee chair, Director of Planning and Development, Works engineer, Procurement officer, IPDC chair, Director of Public Works, Finance officer, Internal auditor, Controlling Officer, Records officer. Regional verification officer. National: NLGFC, MoLGUC, NAO, ACB. Partners: contractor, expert or scholar. System administrator.
+Community: citizen, VDC secretary, PMC chairperson, Point of Service operator. Council: CDF Committee chair, Director of Planning and Development, Works engineer, Procurement officer, IPDC chair, Director of Public Works, Finance officer, Monitoring and evaluation officer, Internal auditor, Controlling Officer, Records officer. Regional verification officer. National: NLGFC, MoLGUC, NAO, ACB. Partners: contractor, expert or scholar. System administrator.
 
 ## 4. Entry and exit criteria
 Entry: site reachable; automated tests pass (\`node tests/run-tests.js\`); testers briefed. Exit: every script executed; no open Critical or High defects; Medium defects have an agreed fix date; sign-off by the MoLGUC business owner, NLGFC and a pilot council.
@@ -35,7 +35,7 @@ Entry: site reachable; automated tests pass (\`node tests/run-tests.js\`); teste
 Use the UAT test scripts page in the web system to mark each script Pass, Fail or Blocked with notes, then Export results CSV. Attach screenshots for every Fail.
 
 ## 7. Automated checks (run by the development team before UAT)
-- \`node tests/run-tests.js\`: simulation, SoP gates, all AI rules, ledger, USSD (73 checks).
+- \`node tests/run-tests.js\`: simulation, SoP gates, all AI rules, ledger, USSD, data capture, national indicators and the NRB, UBR and DoDMA links (158 checks).
 - \`node tests/e2e.js <site>\`: opens every page for several roles on desktop and phone, the mobile app and the USSD simulator, and fails on any script error.
 - \`tests/api-test.sh <server>\`: server mode API, concurrency, forged-block rejection, USSD gateway, database protection.
 - In the web system: UAT test scripts > Run automated self-test (31 checks on a copy of the data).

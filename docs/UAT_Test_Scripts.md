@@ -9,11 +9,11 @@ User acceptance testing (UAT) confirms that the prototype supports the CDF and l
 | UAT site (local mode) | The published UAT link, GitHub Pages, or any copy opened from a web server |
 | UAT server (server mode) | Apache/XAMPP, Linux server or Docker install (docs/INSTALL.md) |
 | Browsers | Current Chrome, Edge, Firefox, Safari; Android Chrome for the mobile app |
-| Test data | Simulated: 35 councils, 229 constituencies, about 410 projects at every stage, 70 suppliers, PSIP, revenue, deliberate red-flag cases |
+| Test data | Simulated: 35 councils, 229 constituencies, about 410 projects at every stage, 70 suppliers, PSIP, revenue, 16 development indicators, simulated NRB, UBR and DoDMA systems, deliberate red-flag cases |
 | Sign-in | Choose a demo role on the sign-in page (no passwords in the prototype) |
 
 ## 3. Roles taking part
-Community: citizen, VDC secretary, PMC chairperson, Point of Service operator. Council: CDF Committee chair, Director of Planning and Development, Works engineer, Procurement officer, IPDC chair, Director of Public Works, Finance officer, Internal auditor, Controlling Officer, Records officer. Regional verification officer. National: NLGFC, MoLGUC, NAO, ACB. Partners: contractor, expert or scholar. System administrator.
+Community: citizen, VDC secretary, PMC chairperson, Point of Service operator. Council: CDF Committee chair, Director of Planning and Development, Works engineer, Procurement officer, IPDC chair, Director of Public Works, Finance officer, Monitoring and evaluation officer, Internal auditor, Controlling Officer, Records officer. Regional verification officer. National: NLGFC, MoLGUC, NAO, ACB. Partners: contractor, expert or scholar. System administrator.
 
 ## 4. Entry and exit criteria
 Entry: site reachable; automated tests pass (`node tests/run-tests.js`); testers briefed. Exit: every script executed; no open Critical or High defects; Medium defects have an agreed fix date; sign-off by the MoLGUC business owner, NLGFC and a pilot council.
@@ -30,7 +30,7 @@ Entry: site reachable; automated tests pass (`node tests/run-tests.js`); testers
 Use the UAT test scripts page in the web system to mark each script Pass, Fail or Blocked with notes, then Export results CSV. Attach screenshots for every Fail.
 
 ## 7. Automated checks (run by the development team before UAT)
-- `node tests/run-tests.js`: simulation, SoP gates, all AI rules, ledger, USSD (73 checks).
+- `node tests/run-tests.js`: simulation, SoP gates, all AI rules, ledger, USSD, data capture, national indicators and the NRB, UBR and DoDMA links (158 checks).
 - `node tests/e2e.js <site>`: opens every page for several roles on desktop and phone, the mobile app and the USSD simulator, and fails on any script error.
 - `tests/api-test.sh <server>`: server mode API, concurrency, forged-block rejection, USSD gateway, database protection.
 - In the web system: UAT test scripts > Run automated self-test (31 checks on a copy of the data).
@@ -509,6 +509,136 @@ Use the UAT test scripts page in the web system to mark each script Pass, Fail o
 3. As Finance officer scan a CDF-F05 invoice for a certificate that NLGFC has not released.
 
 **Expected result:** Each attempt is refused with the reason: missing minutes, ceiling control, Gate C. A valid proposal is created as Proposed and waits for appraisal.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-31 National indicator dashboard and drill-down
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| Development indicators | MoLGUC manager | Web |
+
+**Steps**
+
+1. Open Development indicators.
+2. Switch between National, Southern Region and Karonga.
+3. Open MIP-1 5.1.1.2 Functional ADCs and VDCs, then choose a council in the league table.
+4. Open LG-CDF-01 for Karonga and look at the constituency chart.
+
+**Expected result:** Each indicator shows its MIP-1 or SDG code, source, three years, the 2030 target and an on-track rating; council values roll up to region and nation; system indicators show constituency values.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-32 Report, validate, approve and accept a council indicator
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| Development indicators | M&E officer, DPD, Controlling Officer, then MoLGUC manager | Web |
+
+**Steps**
+
+1. As M&E officer open My approvals and act on a Draft indicator; try 140%, then enter 78 with evidence.
+2. As DPD validate it (tick the evidence check).
+3. As Controlling Officer approve it.
+4. As MoLGUC accept it from the reporting desk.
+
+**Expected result:** 140% is refused; each step only works for its role and in order; approval writes an INDICATOR_APPROVED block; the national figure and completeness update after acceptance.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-33 Data-quality flag on an indicator jump
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| Development indicators | Internal auditor, then MoLGUC manager | Web |
+
+**Steps**
+
+1. Open AI red flags and find R17 for Dedza water (IV-01-DED-2627).
+2. As MoLGUC return the value with a reason.
+
+**Expected result:** R17 explains the fall from about 90% to 39%; after the return the flag closes and the council M&E officer is alerted.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-34 Publish national figures to the NPC MIP-1 dashboard
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| Development indicators | MoLGUC manager | Web |
+
+**Steps**
+
+1. Open Development indicators and choose Publish national figures.
+2. Open NRB, UBR and DoDMA links, Agreements and log.
+
+**Expected result:** An NPC indicators.push exchange lists 15 aggregates with completeness and no personal data, and verifies on the ledger.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-35 Verify bursary beneficiaries with NRB
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| NRB link | Records officer | Web |
+
+**Steps**
+
+1. Open NRB, UBR and DoDMA links, NRB identity.
+2. Use Verify a national ID with a test ID from the note; first without ticking consent, then with consent; then with a wrong name.
+3. Run Verify all pending bursary beneficiaries for Karonga.
+
+**Expected result:** No check without consent; Match, then No match; the ID number is not kept; pending beneficiaries are checked in one logged exchange and LG-CDF-03 rises.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-36 Two-way social registry link
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| UBR link | DPD, Finance officer, Point of Service operator | Web |
+
+**Steps**
+
+1. As DPD pull council figures from UBR.
+2. On a verified beneficiary choose Get household poverty band; try it on BUR-00013 (failed NRB).
+3. As Finance officer send bursary awards to the UBR programme register.
+4. As Point of Service operator refer a household update (HH-KAR-004512, Disability).
+
+**Expected result:** Only Karonga totals refresh; the band is refused until NRB verification; awards go by token without names; the referral is logged as awaiting UBR validation and the free-text note is not sent.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-37 Disaster events, hazard zones and damage reports
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| DoDMA link | DPD, then Works engineer | Web |
+
+**Steps**
+
+1. As DPD choose Get new disaster events from DoDMA.
+2. Open the Karonga project flagged R15 (high-risk flood zone) and record resilience measures as Works engineer.
+3. Report flood damage on it against DRMIS-SIM-2026-041.
+4. Share the CDF asset register with DoDMA.
+
+**Expected result:** Two new events arrive and councils are alerted; R15 clears and LG-DRM-02 rises; the damage and asset exchanges are logged and anchored; LG-DRM-01 adds the new households.
+
+**Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
+
+### UAT-38 Agreements control every exchange
+
+| Module | Sign in as | Channel |
+| --- | --- | --- |
+| Data protection | System administrator | Web |
+
+**Steps**
+
+1. Open Agreements and log and read DSA-NRB.
+2. Suspend DSA-NRB with a reason, then try an NRB check as Records officer.
+3. Reinstate it.
+
+**Expected result:** Each agreement shows legal basis, purposes, fields each way, retention and DPIA; while suspended every NRB exchange is refused; the change is logged.
 
 **Result:** Pass / Fail / Blocked  **Tester:** ________  **Date:** ________  **Defect no.:** ________
 

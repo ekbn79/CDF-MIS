@@ -6,16 +6,17 @@
   var App = CDF.App = { user: null };
   var LEVELS = [
     ['Community', ['u-citizen', 'u-vdc', 'u-pmc', 'u-pos']],
-    ['Council (Karonga pilot)', ['u-cdfc', 'u-dpd', 'u-eng', 'u-pdu', 'u-ipdc', 'u-dpw', 'u-fin', 'u-ia', 'u-co', 'u-rec']],
+    ['Council (Karonga pilot)', ['u-cdfc', 'u-dpd', 'u-eng', 'u-pdu', 'u-ipdc', 'u-dpw', 'u-fin', 'u-ia', 'u-co', 'u-rec', 'u-me']],
     ['Regional', ['u-reg']],
     ['National and oversight', ['u-nlgfc', 'u-molg', 'u-nao', 'u-acb']],
     ['Partners', ['u-sup', 'u-exp']],
     ['System', ['u-admin']]
   ];
-  var ROLE_HINT = { citizen: 'Submit needs, report problems, track projects', vdc: 'Rank community needs with minutes', pmc: 'Sign certificates for the community', pos: 'Serve walk-in citizens at a CDC or trading centre', cdfc: 'Turn ranked needs into project proposals', dpd: 'Appraise projects, respond to grievances', engineer: 'Inspect sites, raise works certificates', pdu: 'Run procurement cases', ipdc: 'Evaluate bids and approve awards', dpw: 'Approve works certificates', finance: 'Vouchers and IFMIS confirmation', auditor: 'Pre-audit vouchers, triage AI flags', co: 'Approve projects and payments (DC)', records: 'Capture and finalise records in the EDMS', regional: 'Verify projects across the Northern Region', nlgfc: 'Release funds against evidence', molg: 'National oversight and policy', nao: 'Audit any record on the ledger', acb: 'Fraud referrals and grievances', contractor: 'Bid, see contracts and payments', expert: 'Advise in project and community workspaces', admin: 'Users, settings, data reset, tamper demo' };
+  var ROLE_HINT = { citizen: 'Submit needs, report problems, track projects', vdc: 'Rank community needs with minutes', pmc: 'Sign certificates for the community', pos: 'Serve walk-in citizens at a CDC or trading centre', cdfc: 'Turn ranked needs into project proposals', dpd: 'Appraise projects, respond to grievances', engineer: 'Inspect sites, raise works certificates', pdu: 'Run procurement cases', ipdc: 'Evaluate bids and approve awards', dpw: 'Approve works certificates', finance: 'Vouchers and IFMIS confirmation', auditor: 'Pre-audit vouchers, triage AI flags', co: 'Approve projects and payments (DC)', records: 'Capture and finalise records in the EDMS', me: 'Report council development indicators', regional: 'Verify projects across the Northern Region', nlgfc: 'Release funds against evidence', molg: 'National oversight and policy', nao: 'Audit any record on the ledger', acb: 'Fraud referrals and grievances', contractor: 'Bid, see contracts and payments', expert: 'Advise in project and community workspaces', admin: 'Users, settings, data reset, tamper demo' };
   var NAV = [
     ['Overview', [['dash', 'Dashboard', '*'], ['inbox', 'My approvals', '*'], ['capture', 'Data capture', '*'], ['projects', 'Projects', '*'], ['map', 'Map', '*']]],
     ['Workflow', [['procurement', 'Procurement', 'pdu ipdc contractor co admin auditor molg nao acb regional dpd'], ['payments', 'Releases and payments', 'finance co auditor nlgfc admin molg nao dpd contractor'], ['grievances', 'Grievances', '*']]],
+    ['National development', [['indicators', 'Development indicators', '*'], ['integrations', 'NRB, UBR and DoDMA links', 'dpd co molg admin records finance me engineer pos nao auditor nlgfc regional acb']]],
     ['Records and collaboration', [['edms', 'Documents (EDMS)', '*'], ['ws', 'Workspaces', '*'], ['psip', 'PSIP and council revenue', '*']]],
     ['Integrity', [['flags', 'AI red flags', 'auditor regional nao acb molg admin co nlgfc dpd'], ['ledger', 'Ledger and verify', '*'], ['sms', 'SMS and alerts', '*']]],
     ['Programme', [['learn', 'Lessons exchange', '*'], ['uat', 'UAT test scripts', '*'], ['admin', 'Administration', 'admin molg']]]
@@ -204,6 +205,7 @@
     h += '<div class="card" style="margin-bottom:.9rem"><h3>What you can do</h3>' + (ok.length ? '<div class="actions">' + ok.map(function (x) { return '<button class="btn primary" data-act="' + x.a.key + '" data-id="' + esc(x.id) + '">' + esc(x.a.label) + (x.id !== pr.id ? ' <small>(' + esc(x.id) + ')</small>' : '') + '</button>'; }).join('') + '</div>' : '<p class="mut">Nothing is waiting for your role on this project.</p>') +
       (off.length ? '<details style="margin-top:.6rem"><summary class="act-off">Blocked steps for your role and why (' + off.length + ')</summary><ul class="act-off">' + off.map(function (x) { return '<li>' + esc(x.a.label) + ' (' + esc(x.id) + '): <b>' + esc(x.a.ok) + '</b></li>'; }).join('') + '</ul></details>' : '') +
       (u.role === 'admin' && k ? '<p style="margin-top:.6rem"><button class="btn danger small" data-act="admin.tamper" data-id="' + k.id + '">Tamper demo: change contract value outside the workflow</button></p>' : '') + '</div>';
+    if (CDF.National && E.st.hazards) { var hz = CDF.National.hazardHits(pr); if (hz.length) h += '<div class="alert ' + (pr.resilience ? 'ok' : 'warn') + '">Site is in a DoDMA ' + hz.map(function (z) { return z.level.toLowerCase() + '-risk ' + z.hazard.toLowerCase() + ' zone (' + z.id + ')'; }).join(' and ') + '. ' + (pr.resilience ? 'Resilience measures: ' + esc(pr.resilience) : 'No resilience measures recorded yet.') + (pr.damage ? ' Damage reported to DoDMA: ' + esc(pr.damage.level) + ' (' + esc(pr.damage.eventId) + ').' : '') + '</div>'; }
     h += '<div class="grid g2"><div class="card"><h3>Summary</h3><dl class="kv"><dt>Community need</dt><dd>' + (need ? esc(need.description) + ' (' + need.id + ', via ' + esc(need.channel) + ', ' + need.beneficiaries + ' beneficiaries)' : '-') + '</dd><dt>Standard design</dt><dd>' + esc((E.st.designs[pr.designId] || {}).name) + ' x ' + pr.qty + '</dd><dt>Cost estimate</dt><dd>' + UI.mwk(pr.costEstimate) + '</dd><dt>Appraisal</dt><dd>' + (ap ? esc(ap.status) + (ap.ess ? ', E&amp;S category ' + ap.ess : '') + (ap.boqTotal ? ', BoQ ' + UI.mwk(ap.boqTotal) : '') : '-') + '</dd><dt>Contract</dt><dd>' + (k ? k.id + ' with ' + esc(E.st.suppliers[k.supplierId].name) + ', ' + UI.mwk(k.value) + ' (' + esc(k.status) + ')' : '-') + '</dd><dt>Progress</dt><dd>' + (li ? li.progress + '% inspected on ' + UI.date(li.date) : '-') + '</dd><dt>Paid</dt><dd>' + UI.mwk(paid) + (k ? ' (' + UI.pct(paid, k.value) + ' of contract)' : '') + '</dd><dt>Location</dt><dd>' + pr.lat.toFixed(5) + ', ' + pr.lng.toFixed(5) + '</dd></dl></div>' +
       '<div class="card"><h3>Status history</h3>' + table(['Date', 'Status'], (pr.history || []).map(function (x) { return '<tr>' + td(UI.date(x.d)) + td(UI.badge(x.s)) + '</tr>'; }), { h: '16rem' }) + '</div></div>';
     if (cs) { var bids = E.bidsOf(cs.id).sort(function (a, b) { return a.amount - b.amount; }), opened = cs.status !== 'Advertised';
@@ -420,6 +422,9 @@
       '<p class="mut" style="margin-top:1rem">Basic phone? Dial ' + esc((window.CDF_CONFIG || {}).ussdCode) + ' (try the <a href="ussd.html">USSD simulator</a>).</p>';
     void pu;
   };
+
+  /* National development indicators and the NRB, UBR and DoDMA links (national-ui.js) */
+  if (CDF.NationalPages) { var np = CDF.NationalPages({ App: App, table: table, td: td, kpi: kpi, levelPicker: levelPicker, title: title, afterBind: afterBind, go: go, sum: sum }); Object.keys(np).forEach(function (k) { pages[k] = np[k]; }); }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

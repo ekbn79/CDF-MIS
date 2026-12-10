@@ -198,6 +198,6 @@
     S.meta.simulatedProjects = made.length; S.meta.baseLedger = S.ledger.length;
     return S;
   };
-  CDF.build = function (seedDate) { var S = CDF.seed(seedDate); return CDF.simulate(S); };
+  CDF.build = function (seedDate) { var S = CDF.simulate(CDF.seed(seedDate)); if (CDF.National) CDF.National.seed(S); return S; };
   if (typeof module !== 'undefined') module.exports = CDF;
 })(typeof window !== 'undefined' ? window : globalThis);

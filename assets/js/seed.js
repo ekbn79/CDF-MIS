@@ -101,7 +101,7 @@
     var U = [["u-citizen","Citizen","citizen","KAR"],["u-vdc","VDC secretary","vdc","KAR"],["u-pmc","PMC chairperson","pmc","KAR"],["u-pos","Point of Service operator","pos","KAR"],["u-cdfc","CDF Committee chair","cdfc","KAR"],
       ["u-dpd","Director of Planning and Development","dpd","KAR"],["u-eng","Works engineer","engineer","KAR"],["u-dpw","Director of Public Works","dpw","KAR"],["u-pdu","Procurement officer (PDU)","pdu","KAR"],["u-ipdc","IPDC chair","ipdc","KAR"],
       ["u-fin","Finance officer","finance","KAR"],["u-ia","Internal auditor","auditor","KAR"],["u-co","Controlling Officer (DC)","co","KAR"],["u-rec","Records officer","records","KAR"],["u-reg","Regional verification officer","regional","N"],
-      ["u-nlgfc","NLGFC desk officer","nlgfc","*"],["u-molg","MoLGUC manager","molg","*"],["u-nao","National Audit Office auditor","nao","*"],["u-acb","ACB investigator","acb","*"],["u-sup","Contractor (Nyika Builders)","contractor","SUP001"],["u-exp","Expert / scholar (university)","expert","*"],["u-admin","System administrator","admin","*"]];
+      ["u-nlgfc","NLGFC desk officer","nlgfc","*"],["u-molg","MoLGUC manager","molg","*"],["u-nao","National Audit Office auditor","nao","*"],["u-acb","ACB investigator","acb","*"],["u-sup","Contractor (Nyika Builders)","contractor","SUP001"],["u-exp","Expert / scholar (university)","expert","*"],["u-admin","System administrator","admin","*"],["u-me","Monitoring and evaluation officer","me","KAR"]];
     U.forEach(function (u) { var pid = person(u[2], u[3]); S.users[u[0]] = { id: u[0], title: u[1], role: u[2], scope: u[3], personId: pid, name: S.persons[pid].name }; });
     S.suppliers.SUP001.name = "Nyika Builders (Ltd)";
     return S;
