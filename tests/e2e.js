@@ -51,7 +51,7 @@ const base = process.argv[2] || 'http://localhost:8080/', shots = process.argv[3
     await mob.click('[data-u="' + id + '"]');
     const tiles = await mob.$$eval('[data-go]', b => b.map(x => x.getAttribute('data-go')));
     for (const t of tiles.concat(['tasks', 'track', 'me'])) { await mob.evaluate(t => { const b = document.querySelector('[data-go="' + t + '"]') || document.querySelector('[data-tab="' + t + '"]'); if (b) b.click(); }, t); await mob.waitForTimeout(120); checks++; if (shots) await mob.screenshot({ path: shots + '/mobile_' + id + '_' + t + '.png' }); await mob.evaluate(() => { const b = document.querySelector('[data-tab="home"]'); if (b) b.click(); }); }
-    await mob.click('#out');
+    await mob.click('[data-tab="me"]'); await mob.click('#out');
   }
   const us = await browser.newPage({ viewport: { width: 1100, height: 800 } }); us.on('pageerror', e => errors.push('ussd pageerror: ' + e.message));
   await us.goto(root + 'ussd.html' + q); await us.waitForFunction(() => /Dial/.test(document.querySelector('#msg').textContent), null, { timeout: 60000 });
