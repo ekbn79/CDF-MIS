@@ -12,8 +12,8 @@
     pmc: [['tasks', 'Certificates to sign', 'community confirmation'], ['inspect', 'Community monitoring visit', 'GPS and photo'], ['grv', 'Report a problem', ''], ['track', 'Track a project', '']],
     vdc: [['need', 'Submit a community need', 'with location'], ['tasks', 'Rank needs', 'with meeting minutes'], ['ws', 'Community workspace', 'discuss with experts'], ['track', 'Track a project', '']],
     citizen: [['need', 'Suggest a project', ''], ['grv', 'Report a problem', 'anonymous if you prefer'], ['track', 'Track a project', ''], ['sms', 'My messages', 'SMS sent to my number']],
-    pos: [['need', 'Register a walk-in need', ''], ['grv', 'Register a complaint', ''], ['doc', 'Scan a document', ''], ['pay', 'Check a payment', 'by bank reference'], ['track', 'Track a project', '']],
-    records: [['doc', 'Capture a document', 'camera scan to EDMS'], ['tasks', 'Finalise records', ''], ['track', 'Track a project', '']],
+    pos: [['rec', 'Digitise records', 'by council section and sector'], ['need', 'Register a walk-in need', ''], ['grv', 'Register a complaint', ''], ['doc', 'Scan a document', ''], ['pay', 'Check a payment', 'by bank reference'], ['track', 'Track a project', '']],
+    records: [['rec', 'Digitise records', 'by council section and sector'], ['doc', 'Capture a document', 'camera scan to EDMS'], ['tasks', 'Finalise records', ''], ['track', 'Track a project', '']],
     contractor: [['jobs', 'My contracts', 'progress and payments'], ['tenders', 'Open tenders', 'submit a bid'], ['grv', 'Report a problem', '']]
   };
   /* simple stroke icons drawn for this app (24x24 viewBox) */
@@ -46,7 +46,7 @@
     cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || IC.cube) + '</svg>'; }
-  var TILE_IC = { inspect: 'pin', cert: 'doc', doc: 'camera', track: 'search', grv: 'flag', tasks: 'inbox', need: 'star', ws: 'chat', sms: 'sms', pay: 'cash', jobs: 'hammer', tenders: 'doc' };
+  var TILE_IC = { rec: 'scan', inspect: 'pin', cert: 'doc', doc: 'camera', track: 'search', grv: 'flag', tasks: 'inbox', need: 'star', ws: 'chat', sms: 'sms', pay: 'cash', jobs: 'hammer', tenders: 'doc' };
   /* ledger event types shown as wallet-style transactions: [title, icon, tone, money direction] */
   var EV = {
     NEED_SUBMITTED: ['Community need submitted', 'star', '', ''], PROJECT_APPROVED: ['Project approved', 'check', '', ''], PROJECT_COMPLETED: ['Project completed', 'check', '', ''],
@@ -173,6 +173,7 @@
     if (t === 'act') { var F = feed(user, 60, M.filter); return '<h2>Activity</h2><div class="chips">' + FILTERS.map(function (f) { return '<button class="chip' + (M.filter === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>' + (F.length ? '<div class="txs">' + F.map(txRow).join('') + '</div>' : '<div class="txs"><p class="empty">Nothing here yet.</p></div>'); }
     if (t === 'ledger') { var c = E.verifyChain(), L = feed(user, 30); return '<div class="vstat ' + (c.ok ? '' : 'bad') + '">' + ic('shield') + '<span>' + (c.ok ? 'All ' + c.blocks.toLocaleString('en-US') + ' blocks verify. Each block holds the fingerprint of the one before it, so any edit breaks the chain.' : c.bad.length + ' block(s) fail verification. Internal Audit has been alerted.') + '</span></div><div class="sec"><h3>Latest blocks in your area</h3></div><div class="txs">' + (L.map(txRow).join('') || '<p class="empty">No blocks yet.</p>') + '</div>'; }
     if (t === 'tasks') { var it = E.inbox(user); return '<h2>To approve (' + it.length + ')</h2>' + (it.map(function (i) { var o = E.getObj(i.on, i.id) || {}; var pr = o.projectId && E.st.projects[o.projectId]; return card('<b>' + esc(i.label) + '</b><br><small>' + esc(i.id) + (pr ? ' &middot; ' + esc(pr.title) : o.description ? ' &middot; ' + esc(o.description) : o.title ? ' &middot; ' + esc(o.title) : '') + ' &middot; ' + i.age + ' days</small><div style="margin-top:.5rem"><button class="btn primary" data-act="' + i.key + '" data-id="' + esc(i.id) + '">Review</button></div>'); }).join('') || '<div class="txs"><p class="empty">Nothing waiting. You are all caught up.</p></div>'); }
+    if (t === 'rec') return '<h2>Digitise council records</h2><p class="mut">Pick the council section and sector, then photograph every page. Pages are fingerprinted (SHA-256), filed in the EDMS and anchored on the ledger. You can also add pages or a new version to an existing record.</p><button class="btn primary block" id="recGo">' + ic('scan') + ' Start</button>' + bindLater(function () { $('#recGo').onclick = function () { if (CDF.Capture && CDF.Capture.records) CDF.Capture.records(u(), render); else UI.openAction('doc.upload', null, u(), render); }; });
     if (t === 'need') return '<h2>Community need</h2><p class="mut">Your location can be added with GPS inside the form.</p><button class="btn primary" data-act="need.submit">Start</button>';
     if (t === 'grv') return '<h2>Report a problem</h2><p class="mut">Fraud reports go to Internal Audit and the Anti-Corruption Bureau focal point and can be anonymous.</p><button class="btn primary" data-act="grievance.create">Start</button>';
     if (t === 'doc') return '<h2>Capture a document</h2><p class="mut">Use the camera to photograph each page. The app stores the image fingerprint (SHA-256) and a preview; the record is classified and sent to the EDMS.</p><button class="btn primary" data-act="doc.upload">Open camera form</button>';
