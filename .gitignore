@@ -2,3 +2,5 @@
 data/*.sqlite*
 node_modules/
 tests/screenshots/
+build/
+node_modules/
