@@ -7,6 +7,9 @@
    GET  ?r=verify      re-hashes the whole ledger on the server
    GET  ?r=stats       record counts
    POST ?r=reset       {token} wipes the database (needs CDF_ADMIN_TOKEN from .env)
+   POST ?r=ocr         {image: data URL} reads a scanned paper form with the tesseract command
+                       (CDF_OCR_CMD); answers 501 when OCR is not installed, and the app then
+                       reads the form on the device instead
    Prototype only: there is no user authentication. Protect a UAT server with HTTP basic
    authentication or a VPN (see docs/INSTALL.md). */
 require __DIR__ . '/bootstrap.php';
@@ -63,6 +66,23 @@ try {
             if ($tok === '' || !hash_equals($tok, (string)($body['token'] ?? ''))) out(['error' => 'Admin token required (CDF_ADMIN_TOKEN in .env)'], 403);
             db()->exec('DELETE FROM records; DELETE FROM ledger; DELETE FROM meta;');
             out(['ok' => true]);
+        case 'ocr':
+            if ($method !== 'POST') out(['error' => 'POST required'], 405);
+            if (cfg('CDF_OCR', 'on') === 'off') out(['error' => 'Server OCR is switched off'], 501);
+            $cmd = cfg('CDF_OCR_CMD', 'tesseract');
+            if (!function_exists('proc_open')) out(['error' => 'Server OCR not available (proc_open disabled)'], 501);
+            $img = (string)($body['image'] ?? '');
+            if (!preg_match('#^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$#', $img, $m)) out(['error' => 'Send a JPEG or PNG data URL'], 400);
+            $bin = base64_decode($m[2], true);
+            if ($bin === false || strlen($bin) > 8 * 1024 * 1024) out(['error' => 'Image missing or larger than 8 MB'], 413);
+            $tmp = tempnam(sys_get_temp_dir(), 'cdfocr'); file_put_contents($tmp, $bin);
+            $lang = preg_replace('/[^a-z+_]/', '', cfg('CDF_OCR_LANG', 'eng'));
+            $p = @proc_open([$cmd, $tmp, 'stdout', '-l', $lang, '--psm', '4'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            if (!is_resource($p)) { @unlink($tmp); out(['error' => 'Server OCR not installed'], 501); }
+            $text = stream_get_contents($pipes[1]); $err = stream_get_contents($pipes[2]); fclose($pipes[1]); fclose($pipes[2]);
+            $rc = proc_close($p); @unlink($tmp);
+            if ($rc !== 0) out(['error' => 'Server OCR not available: ' . substr(trim($err), 0, 200)], 501);
+            out(['text' => $text, 'engine' => 'Tesseract on the server']);
         default:
             out(['error' => 'Unknown route'], 404);
     }

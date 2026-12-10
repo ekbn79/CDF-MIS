@@ -21,7 +21,7 @@ const base = process.argv[2] || 'http://localhost:8080/', shots = process.argv[3
     const roles = vp.tag === 'desk' ? ['u-co', 'u-molg', 'u-ia', 'u-sup', 'u-admin', 'u-eng'] : ['u-eng', 'u-molg'];
     for (const r of roles) {
       await page.evaluate(id => { CDF.App.setUser(id); location.hash = '#/x'; }, r);
-      for (const h of ['#/dash', '#/inbox', '#/projects', '#/map', '#/procurement', '#/payments', '#/grievances', '#/edms', '#/ws', '#/psip', '#/psip/KAR', '#/flags', '#/ledger', '#/sms', '#/learn', '#/uat', '#/admin', '#/dash/region/N', '#/dash/council/KAR']) await visit(page, h, vp.tag + '_' + r + '_' + h);
+      for (const h of ['#/dash', '#/inbox', '#/capture', '#/projects', '#/map', '#/procurement', '#/payments', '#/grievances', '#/edms', '#/ws', '#/psip', '#/psip/KAR', '#/flags', '#/ledger', '#/sms', '#/learn', '#/uat', '#/admin', '#/dash/region/N', '#/dash/council/KAR']) await visit(page, h, vp.tag + '_' + r + '_' + h);
       const pid = await page.evaluate(() => Object.keys(CDF.E.st.projects).filter(k => k.indexOf('KAR') > 0 && CDF.E.contractOf(k))[0]);
       await visit(page, '#/project/' + pid, vp.tag + '_' + r + '_project');
       const ws = await page.evaluate(() => Object.keys(CDF.E.st.workspaces)[0]);
@@ -53,6 +53,31 @@ const base = process.argv[2] || 'http://localhost:8080/', shots = process.argv[3
     for (const t of tiles.concat(['tasks', 'track', 'me'])) { await mob.evaluate(t => { const b = document.querySelector('[data-go="' + t + '"]') || document.querySelector('[data-tab="' + t + '"]'); if (b) b.click(); }, t); await mob.waitForTimeout(120); checks++; if (shots) await mob.screenshot({ path: shots + '/mobile_' + id + '_' + t + '.png' }); await mob.evaluate(() => { const b = document.querySelector('[data-tab="home"]'); if (b) b.click(); }); }
     await mob.click('#out');
   }
+  // data capture: scan a generated paper form with the bundled OCR, review and save; CSV import; digitise a record
+  const cap = await browser.newPage({ viewport: { width: 1280, height: 900 } }); cap.on('pageerror', e => errors.push('capture pageerror: ' + e.message));
+  await cap.goto(base + (base.includes('?') ? '' : '?mode=local')); await cap.waitForSelector('[data-user]', { timeout: 60000 });
+  await cap.evaluate(() => { CDF.App.setUser('u-vdc'); location.hash = '#/capture'; }); await cap.waitForSelector('[data-capscan="CDF-F01"]');
+  const needs0 = await cap.evaluate(() => Object.keys(CDF.E.st.needs).length);
+  await cap.click('[data-capscan="CDF-F01"]'); await cap.click('#scSample');
+  await cap.waitForSelector('#capform', { timeout: 120000 }); checks++;
+  const engine = await cap.evaluate(() => CDF.OCR.lastEngine); if (!/Tesseract/.test(engine)) errors.push('capture: OCR engine was ' + engine);
+  const desc = await cap.inputValue('#capform [name=description]'); checks++;
+  if (!/Borehole for Mwenitete/.test(desc)) errors.push('capture: OCR did not fill the description: ' + desc);
+  if (shots) await cap.screenshot({ path: shots + '/desk_capture_review.png' });
+  await cap.click('#capform button[type=submit]'); await cap.waitForTimeout(1200);
+  const saved = await cap.evaluate(() => { const n = Object.values(CDF.E.st.needs).pop(), d = Object.values(CDF.E.st.documents).pop(); return { count: Object.keys(CDF.E.st.needs).length, ch: n.channel, doc: d.title }; }); checks++;
+  if (saved.count !== needs0 + 1 || saved.ch !== 'Scanned paper form' || !/Paper form CDF-F01/.test(saved.doc)) errors.push('capture: scanned need not saved with evidence ' + JSON.stringify(saved));
+  await cap.click('[data-capcsv="CDF-F01"]'); await cap.fill('#csvT', 'constituencyId,sector,description\nKaronga North,Water,Borehole at Iponga school\nNowhere,Water,x'); await cap.click('#csvGo');
+  await cap.waitForFunction(() => /rows saved/.test(document.querySelector('#csvOut').textContent)); checks++;
+  const csvRes = await cap.textContent('#csvOut'); if (!/1 rows saved, 1 rows need correction/.test(csvRes)) errors.push('capture: CSV result ' + csvRes.slice(0, 120));
+  await cap.evaluate(() => { CDF.UI.closeModal(); CDF.App.setUser('u-rec'); location.hash = '#/edms'; }); await cap.waitForSelector('[data-caprec]');
+  await cap.click('[data-caprec]'); await cap.selectOption('#rcSec', 'Education'); await cap.selectOption('#rcSct', 'Education');
+  const img = await cap.evaluate(() => CDF.OCR.sampleImage('CDF-F06', CDF.E.st.users['u-rec']).dataURL.split(',')[1]);
+  await cap.setInputFiles('#rcNew', [{ name: 'page1.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(img, 'base64') }, { name: 'page2.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(img, 'base64').slice(0, 2000) }]);
+  await cap.waitForSelector('#capform', { timeout: 120000 }); await cap.fill('#capform [name=title]', 'Education section register'); await cap.click('#capform button[type=submit]'); await cap.waitForTimeout(1000);
+  const dd = await cap.evaluate(() => { const d = Object.values(CDF.E.st.documents).pop(); return { t: d.title, s: d.section, p: CDF.E.docPages(d) }; }); checks++;
+  if (dd.t !== 'Education section register' || dd.s !== 'Education' || dd.p !== 2) errors.push('capture: digitised record ' + JSON.stringify(dd));
+  await cap.close();
   const us = await browser.newPage({ viewport: { width: 1100, height: 800 } }); us.on('pageerror', e => errors.push('ussd pageerror: ' + e.message));
   await us.goto(root + 'ussd.html' + q); await us.waitForFunction(() => /Dial/.test(document.querySelector('#msg').textContent), null, { timeout: 60000 });
   await us.click('#dialB'); await us.waitForTimeout(300);

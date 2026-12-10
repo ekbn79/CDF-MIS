@@ -20,6 +20,9 @@ RedirectMatch 404 ^/(.*/)?(data|tests|config|\.github)/
   <FilesMatch "\.(js|css|svg|png)$">
     Header set Cache-Control "public, max-age=300"
   </FilesMatch>
+  <FilesMatch "\.(wasm\.js|traineddata\.gz)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
   <FilesMatch "sw\.js$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
