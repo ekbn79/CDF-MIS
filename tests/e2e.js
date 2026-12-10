@@ -51,7 +51,7 @@ const base = process.argv[2] || 'http://localhost:8080/', shots = process.argv[3
     await mob.click('[data-u="' + id + '"]');
     const tiles = await mob.$$eval('[data-go]', b => b.map(x => x.getAttribute('data-go')));
     for (const t of tiles.concat(['tasks', 'track', 'me'])) { await mob.evaluate(t => { const b = document.querySelector('[data-go="' + t + '"]') || document.querySelector('[data-tab="' + t + '"]'); if (b) b.click(); }, t); await mob.waitForTimeout(120); checks++; if (shots) await mob.screenshot({ path: shots + '/mobile_' + id + '_' + t + '.png' }); await mob.evaluate(() => { const b = document.querySelector('[data-tab="home"]'); if (b) b.click(); }); }
-    await mob.click('#out');
+    await mob.click('[data-tab="me"]'); await mob.click('#out');
   }
   // data capture: scan a generated paper form with the bundled OCR, review and save; CSV import; digitise a record
   const cap = await browser.newPage({ viewport: { width: 1280, height: 900 } }); cap.on('pageerror', e => errors.push('capture pageerror: ' + e.message));
