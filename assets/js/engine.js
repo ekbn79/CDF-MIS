@@ -41,7 +41,7 @@
     Inspection: function (x) { return { id: x.id, contractId: x.contractId, date: x.date, lat: x.lat, lng: x.lng, progress: x.progress, photoHash: x.photoHash }; },
     Certificate: function (c) { return { id: c.id, contractId: c.contractId, amount: c.amount, cumulativePct: c.cumulativePct }; },
     Payment: function (p) { return { id: p.id, ref: p.certificateId || p.releaseId || null, amount: p.amount, supplierId: p.supplierId, bankAccount: p.bankAccount, bankRef: p.bankRef || null }; },
-    Document: function (d) { return { id: d.id, title: d.title, sha256: d.sha256 }; },
+    Document: function (d) { var v = { id: d.id, title: d.title, sha256: d.sha256 }; if (d.pageHashes && d.pageHashes.length > 1) v.pages = d.pageHashes; if (d.version > 1) v.version = d.version; return v; },
     Need: function (n) { return { id: n.id, constituencyId: n.constituencyId, sector: n.sector, description: n.description }; },
     Grievance: function (g) { return { id: g.id, category: g.category, text: g.text }; },
     FlagReview: function (f) { return { id: f.id, outcome: f.outcome }; }
@@ -93,6 +93,15 @@
     return cid === s;
   };
 
+  /* ---------------- Council sections and sectors (EDMS filing) ---------------- */
+  E.SECTIONS = ['Administration', 'Finance', 'Planning and Development', 'Public Works', 'Education', 'Health', 'Agriculture', 'Water and Environment', 'Community Development and Social Welfare', 'Human Resources', 'Procurement (PDU)', 'Lands and Physical Planning', 'Internal Audit', 'Trade and Markets'];
+  E.SECTORS = ['Education', 'Health', 'Water', 'Roads and bridges', 'Agriculture', 'Markets', 'Youth and sports', 'Governance and administration', 'Finance and revenue', 'Land and housing', 'Social protection'];
+  var CLASS_SECTION = { 'Contract': 'Procurement (PDU)', 'Bill of quantities': 'Public Works', 'Works certificate': 'Public Works', 'Financial record': 'Finance', 'Council minutes': 'Administration', 'Human resources file': 'Human Resources', 'Land record': 'Lands and Physical Planning', 'CDF project file': 'Planning and Development', 'Correspondence': 'Administration' };
+  var CLASS_SECTOR = { 'Financial record': 'Finance and revenue', 'Council minutes': 'Governance and administration', 'Human resources file': 'Governance and administration', 'Land record': 'Land and housing', 'Correspondence': 'Governance and administration' };
+  E.docSection = function (d) { return d.section || CLASS_SECTION[d.recordClass] || 'Administration'; };
+  E.docSector = function (d) { var p = d.projectId && E.st.projects[d.projectId]; return d.sector || (p && p.sector) || CLASS_SECTOR[d.recordClass] || 'Governance and administration'; };
+  E.docPages = function (d) { return d.pages || (d.pageHashes && d.pageHashes.length) || 1; };
+
   /* ---------------- Actions ----------------
      Each action: on (object type), roles, when(obj) -> true | 'reason', fields(obj), run(obj, f, user) -> message */
   var A = E.actions = {};
@@ -119,6 +128,25 @@
       var yr = E.today().slice(0, 4), id = E.nextId('CDF-' + c.councilId + '-' + yr + '-', 4);
       var p = E.put('projects', { id: id, title: f.title || n.description, sector: d.sector, designId: d.id, qty: qty, costEstimate: cost, constituencyId: c.id, councilId: c.councilId, regionId: E.council(c.councilId).regionId, lat: n.lat, lng: n.lng, needId: n.id, status: 'Proposed', proposedOn: E.today(), funder: 'CDF', history: [{ d: E.today(), s: 'Proposed' }] });
       n.status = 'Converted'; n.projectId = id; E.put('needs', n);
+      return 'Project ' + id + ' proposed within ceiling';
+    } };
+  /* Direct project proposal: used when a CDF Committee captures a proposal from a paper form
+     or the web form. It still needs the community ranking minutes, records the need behind the
+     project, and passes the same ceiling control as need.convert; appraisal and Gate A follow. */
+  A['project.propose'] = { label: 'Capture a project proposal (CDF Committee)', on: 'none', roles: ['cdfc', 'admin', 'system'],
+    fields: function () { return [{ k: 'constituencyId', l: 'Constituency', t: 'constituency' }, { k: 'title', l: 'Project title', t: 'text' }, { k: 'designId', l: 'Standard design', t: 'select', o: vals(E.st.designs).map(function (d) { return [d.id, d.name + ' (' + mwk(d.unitCost) + ')']; }) }, { k: 'qty', l: 'Quantity (units or km)', t: 'number', d: 1 }, { k: 'minutes', l: 'VDC/ADC ranking minutes reference', t: 'text' }, { k: 'rank', l: 'Community priority rank', t: 'number', d: 1 }, { k: 'beneficiaries', l: 'People who benefit', t: 'number', d: 800 }, { k: 'lat', l: 'Latitude', t: 'number' }, { k: 'lng', l: 'Longitude', t: 'number' }]; },
+    run: function (_, f, u) {
+      var c = E.cons(f.constituencyId); req(c, 'Choose a valid constituency'); req(f.title && String(f.title).length > 5, 'Give the project a title');
+      req(f.minutes && String(f.minutes).length > 3, 'The VDC/ADC ranking minutes reference is required');
+      var d = E.st.designs[f.designId]; req(d, 'Choose a standard design');
+      var qty = Math.max(1, +f.qty || 1), cost = d.unitCost * qty, room = c.ceilingProjects - E.committed(c.id);
+      req(cost <= room, 'Blocked by ceiling control: ' + mwk(cost) + ' exceeds remaining project ceiling of ' + mwk(room) + ' for ' + c.name);
+      var lat = +f.lat || c.lat, lng = +f.lng || c.lng, nid = E.nextId('NEED-', 5);
+      var n = E.put('needs', { id: nid, constituencyId: c.id, councilId: c.councilId, sector: d.sector, description: f.title, beneficiaries: +f.beneficiaries || 0, phone: '', lat: lat, lng: lng, channel: f.channel || 'Web form', status: 'Converted', rank: +f.rank || 1, minutes: f.minutes, submittedOn: E.today(), by: u ? u.id : 'system' });
+      E.anchor('NEED_SUBMITTED', 'Need', n, u && u.role);
+      var id = E.nextId('CDF-' + c.councilId + '-' + E.today().slice(0, 4) + '-', 4);
+      E.put('projects', { id: id, title: f.title, sector: d.sector, designId: d.id, qty: qty, costEstimate: cost, constituencyId: c.id, councilId: c.councilId, regionId: E.council(c.councilId).regionId, lat: lat, lng: lng, needId: nid, status: 'Proposed', proposedOn: E.today(), funder: 'CDF', source: f.channel || 'Web form', history: [{ d: E.today(), s: 'Proposed' }] });
+      n.projectId = id; E.put('needs', n);
       return 'Project ' + id + ' proposed within ceiling';
     } };
   A['project.startAppraisal'] = { label: 'Start technical appraisal', on: 'project', roles: ['dpd', 'admin', 'system'], when: function (p) { return p.status === 'Proposed' || p.status === 'Returned' || 'Not awaiting appraisal'; },
@@ -255,13 +283,27 @@
   A['flag.review'] = { label: 'Review AI flag', on: 'flag', roles: ['auditor', 'regional', 'nao', 'acb', 'molg', 'admin'], fields: function () { return [{ k: 'outcome', l: 'Outcome', t: 'select', o: ['Closed: no issue', 'Closed: corrected', 'Referred to ACB', 'Under review'] }, { k: 'note', l: 'Evidence note', t: 'text', d: 'Checked documents and site photos' }]; },
     run: function (fl, f, u) { var r = E.put('flagReviews', { id: fl.key, outcome: f.outcome, note: f.note, by: u ? u.id : 'system', date: E.today() }); E.anchor('FLAG_REVIEWED', 'FlagReview', r, u && u.role); return 'Flag ' + f.outcome; } };
   A['doc.upload'] = { label: 'Capture document to EDMS', on: 'none', roles: ['records', 'dpd', 'engineer', 'pdu', 'finance', 'pos', 'co', 'admin', 'system', 'vdc', 'pmc'],
-    fields: function () { return [{ k: 'title', l: 'Title', t: 'text' }, { k: 'recordClass', l: 'Record class', t: 'select', o: ['CDF project file', 'Contract', 'Bill of quantities', 'Works certificate', 'Council minutes', 'Correspondence', 'Land record', 'Human resources file', 'Financial record'] }, { k: 'projectId', l: 'Project number (optional)', t: 'text' }, { k: 'file', l: 'File (scan, photo or PDF)', t: 'file' }]; },
-    run: function (_, f, u) { req(f.title, 'Title required'); var id = E.nextId('DOC-', 6), rc = f.recordClass || 'Correspondence';
+    fields: function () { return [{ k: 'title', l: 'Title', t: 'text' }, { k: 'recordClass', l: 'Record class', t: 'select', o: ['CDF project file', 'Contract', 'Bill of quantities', 'Works certificate', 'Council minutes', 'Correspondence', 'Land record', 'Human resources file', 'Financial record'] }, { k: 'section', l: 'Council section', t: 'select', o: E.SECTIONS }, { k: 'sector', l: 'Sector', t: 'select', o: E.SECTORS }, { k: 'fileRef', l: 'Paper file reference (optional)', t: 'text' }, { k: 'projectId', l: 'Project number (optional)', t: 'text' }, { k: 'file', l: 'File (scan, photo or PDF)', t: 'file' }]; },
+    run: function (_, f, u) { req(f.title, 'Title required'); if (f.section) req(E.SECTIONS.indexOf(f.section) >= 0, 'Unknown council section'); if (f.sector) req(E.SECTORS.indexOf(f.sector) >= 0, 'Unknown sector'); var id = E.nextId('DOC-', 6), rc = f.recordClass || 'Correspondence';
       var retention = { 'Contract': 15, 'Works certificate': 10, 'Bill of quantities': 10, 'Financial record': 10, 'Land record': 99, 'Human resources file': 50, 'Council minutes': 99 }[rc] || 7;
-      var d = E.put('documents', { id: id, title: f.title, recordClass: rc, projectId: f.projectId || '', councilId: (f.projectId && E.proj(f.projectId)) ? E.proj(f.projectId).councilId : (u && u.scope && u.scope.length === 3 ? u.scope : ''), fileName: f.fileName || 'scan.pdf', size: f.size || 0, sha256: f.sha256 || CDF.hash(f.title + E.ts()), ocrText: f.ocrText || '', version: 1, status: 'Draft', captured: E.today(), by: u ? u.id : 'system', retentionYears: retention, thumb: f.thumb || '' });
+      var d = E.put('documents', { id: id, title: f.title, recordClass: rc, projectId: f.projectId || '', councilId: (f.projectId && E.proj(f.projectId)) ? E.proj(f.projectId).councilId : (u && u.scope && u.scope.length === 3 ? u.scope : ''), fileName: f.fileName || 'scan.pdf', size: f.size || 0, sha256: f.sha256 || CDF.hash(f.title + E.ts()), ocrText: f.ocrText || '', version: 1, status: 'Draft', captured: E.today(), by: u ? u.id : 'system', retentionYears: retention, thumb: f.thumb || '', section: f.section || CLASS_SECTION[rc] || 'Administration', sector: f.sector || '', fileRef: f.fileRef || '', pages: Math.max(1, +f.pages || 1), pageHashes: f.pageHashes || [], channel: f.channel || '' });
       return 'Document ' + d.id + ' captured (fingerprint ' + d.sha256.slice(0, 12) + '...)'; } };
   A['doc.finalise'] = { label: 'Finalise record and anchor fingerprint', on: 'document', roles: ['records', 'admin', 'system', 'co'], when: function (d) { return d.status === 'Draft' || 'Already final'; }, fields: function () { return []; },
     run: function (d, f, u) { d.status = 'Final'; d.finalisedOn = E.today(); E.put('documents', d); E.anchor('DOCUMENT_FINALISED', 'Document', d, u && u.role); return 'Record final; fingerprint anchored'; } };
+  /* Update a digitised record: add scanned pages, or replace it with a newer version. Every update is
+     anchored, and earlier versions stay listed with their fingerprints. */
+  A['doc.update'] = { label: 'Update record (add pages or new version)', on: 'document', roles: ['records', 'dpd', 'engineer', 'pdu', 'finance', 'pos', 'co', 'admin', 'system', 'vdc', 'pmc'], when: function (d) { return d.status !== 'Disposed' || 'Record disposed'; },
+    fields: function () { return [{ k: 'mode', l: 'Update', t: 'select', o: ['Add pages', 'New version'] }, { k: 'file', l: 'Scan or photo', t: 'file' }, { k: 'note', l: 'Note', t: 'text', d: 'Scanned at the council registry' }]; },
+    run: function (d, f, u) {
+      req(f.sha256, 'Attach the scan or photo'); var mode = f.mode === 'New version' ? 'New version' : 'Add pages';
+      var hashes = f.pageHashes && f.pageHashes.length ? f.pageHashes : [f.sha256];
+      d.history = d.history || []; d.history.push({ d: E.today(), by: u ? u.id : 'system', mode: mode, version: d.version || 1, sha256: d.sha256, pages: E.docPages(d), note: f.note || '' });
+      if (!d.pageHashes || !d.pageHashes.length) d.pageHashes = [d.sha256];
+      if (mode === 'New version') { d.version = (d.version || 1) + 1; d.sha256 = hashes[0]; d.pageHashes = hashes.slice(); d.pages = hashes.length; d.fileName = f.fileName || d.fileName; if (f.thumb) d.thumb = f.thumb; d.ocrText = (f.ocrText || '').slice(0, 4000); }
+      else { d.pageHashes = d.pageHashes.concat(hashes); d.pages = d.pageHashes.length; d.ocrText = ((d.ocrText || '') + '\n' + (f.ocrText || '')).slice(0, 8000); }
+      d.updated = E.today(); E.put('documents', d); E.anchor('DOCUMENT_UPDATED', 'Document', d, u && u.role);
+      return mode === 'New version' ? 'Record ' + d.id + ' is now version ' + d.version : hashes.length + ' page' + (hashes.length > 1 ? 's' : '') + ' added to ' + d.id + ' (' + d.pages + ' pages)';
+    } };
   A['ws.post'] = { label: 'Post to workspace', on: 'workspace', roles: ['*'], fields: function () { return [{ k: 'text', l: 'Message', t: 'text' }, { k: 'kind', l: 'Type', t: 'select', o: ['Discussion', 'Decision', 'Task', 'Expert review', 'Meeting'] }]; },
     run: function (w, f, u) { req(f.text, 'Message required'); var id = E.nextId('POST-', 6); E.put('posts', { id: id, ws: w.id, by: u ? u.id : 'system', kind: f.kind || 'Discussion', text: f.text, ts: E.ts() }); if (f.kind === 'Decision') { var d = E.put('documents', { id: E.nextId('DOC-', 6), title: 'Decision: ' + f.text.slice(0, 60), recordClass: 'CDF project file', projectId: w.ref || '', councilId: w.councilId || '', fileName: 'decision.txt', size: f.text.length, sha256: CDF.hash(f.text), version: 1, status: 'Final', captured: E.today(), finalisedOn: E.today(), by: u ? u.id : 'system', retentionYears: 10 }); E.anchor('DOCUMENT_FINALISED', 'Document', d, u && u.role); } return 'Posted'; } };
   A['ws.invite'] = { label: 'Invite expert, scholar or contractor', on: 'workspace', roles: ['dpd', 'engineer', 'co', 'molg', 'admin', 'cdfc'], fields: function () { return [{ k: 'userId', l: 'Invite', t: 'select', o: [['u-exp', 'Expert / scholar (university)'], ['u-sup', 'Contractor (Nyika Builders)'], ['u-reg', 'Regional verification officer'], ['u-nao', 'NAO auditor (read-only)']] }]; },
@@ -333,7 +375,7 @@
   /* ---------------- Inbox: what is waiting for this user ---------------- */
   E.inbox = function (user) {
     var items = [], st = E.st;
-    function chk(on, coll) { vals(st[coll]).forEach(function (o) { E.available(on, o, user).forEach(function (a) { if (a.ok === true && ['case.simBids', 'admin.tamper', 'inspection.submit', 'project.return', 'case.bid', 'ws.post', 'ws.invite', 'grievance.respond'].indexOf(a.key) < 0) items.push({ on: on, id: o.id, key: a.key, label: a.label, gate: a.gate, since: o.requested || o.raised || o.created || o.proposedOn || o.submittedOn || o.received || o.opened || o.captured || '' }); }); }); }
+    function chk(on, coll) { vals(st[coll]).forEach(function (o) { E.available(on, o, user).forEach(function (a) { if (a.ok === true && ['case.simBids', 'admin.tamper', 'inspection.submit', 'project.return', 'case.bid', 'ws.post', 'ws.invite', 'grievance.respond', 'doc.update'].indexOf(a.key) < 0) items.push({ on: on, id: o.id, key: a.key, label: a.label, gate: a.gate, since: o.requested || o.raised || o.created || o.proposedOn || o.submittedOn || o.received || o.opened || o.captured || '' }); }); }); }
     chk('need', 'needs'); chk('project', 'projects'); chk('case', 'cases'); chk('contract', 'contracts'); chk('release', 'releases'); chk('certificate', 'certificates'); chk('payment', 'payments'); chk('document', 'documents');
     if (['dpd', 'co', 'auditor', 'acb', 'admin'].indexOf(user.role) >= 0) vals(st.grievances).forEach(function (g) { if (g.status !== 'Closed' && E.inScope(user, g) && (user.role !== 'acb' || g.category === 'Corruption or fraud')) items.push({ on: 'grievance', id: g.id, key: 'grievance.respond', label: 'Respond: ' + g.category, since: g.received }); });
     items.forEach(function (i) { i.age = i.since ? days(i.since, E.today()) : 0; i.late = i.age > (E.cfg().approvalSlaDays || 5); });

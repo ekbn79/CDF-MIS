@@ -13,6 +13,10 @@
  +---------------------------+                       ^  USSD aggregator (Airtel, TNM)
 ```
 
+### Data capture
+
+`forms.js` defines seven capture forms (CDF-F01 community need, F02 complaint, F03 site inspection and progress, F04 works certificate request, F05 contractor invoice, F06 document registration, F07 project proposal). Each maps to one engine action, so a web form, a scanned paper form, a CSV row, the mobile app and USSD all pass the same gates and AI rules. `forms.js` also prints the paper form text, parses OCR text back into fields (fuzzy label matching, number and code clean-up, tick boxes), and imports CSV. `capture.js` holds the screens: web forms, printable A4 forms, the scan dialog and review form, the offline scan queue, CSV import and the EDMS digitisation sheet (pick council section and sector, scan new multi-page records, add pages or a new version). OCR runs on the device with the bundled Tesseract.js (`assets/vendor/tesseract`) or on the server (`?r=ocr`). The scanned page is filed in the EDMS with its fingerprint as evidence for the record it created.
+
 The workflow engine (`engine.js`) is plain JavaScript with no screen code. The same file runs in the web system, the mobile app, the USSD simulator and the Node tests, so every channel applies identical rules. The PHP server stores records and the ledger, refuses stale or forged writes, and runs the USSD menu for real phones.
 
 ## 2. Data model (collections)
@@ -93,5 +97,6 @@ The design specification adds machine-learning models (anomaly detection, docume
 | Hash chain in the database | Permissioned ledger nodes at MoLGUC, NLGFC and NAO |
 | Simulated IFMIS, bank, SMS, PSIP and NRB | Integration layer (API gateway, message queue) with each system |
 | Files fingerprinted on the device | Object storage with OCR, virus scanning and a retention engine |
+| Tesseract OCR of printed and block-capital forms, with human review | Add a handwriting-capable extraction model trained on real Malawian forms (English and Chichewa); keep the review step |
 | Rules-based AI | Rules plus trained models, with model risk management |
 | Single PHP server | Containerised services at the Government data centre, with disaster recovery at a second site |
